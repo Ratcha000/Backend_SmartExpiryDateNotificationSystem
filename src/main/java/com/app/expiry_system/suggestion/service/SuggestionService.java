@@ -4,6 +4,7 @@ import com.app.expiry_system.auth.entity.AppUser;
 import com.app.expiry_system.ingredient.entity.Ingredient;
 import com.app.expiry_system.ingredient.entity.IngredientStatus;
 import com.app.expiry_system.ingredient.repository.IngredientRepository;
+import com.app.expiry_system.restaurant.entity.Restaurant;
 import com.app.expiry_system.restaurant.repository.RestaurantRepository;
 import com.app.expiry_system.suggestion.dto.IngredientMenuSuggestionResponse;
 import com.app.expiry_system.suggestion.dto.MenuSuggestionRequest;
@@ -37,33 +38,33 @@ public class SuggestionService {
     }
 
     public MenuSuggestionResponse suggestMenus(MenuSuggestionRequest request, AppUser currentUser) {
-        validateRestaurantAccess(request.getRestaurantId(), currentUser);
+        Restaurant restaurant = validateRestaurantAccess(request.getRestaurantId(), currentUser);
 
         List<Ingredient> stock = getAvailableStock(request.getRestaurantId());
         List<String> sourceIngredients = normalizeNames(request.getIngredientNames());
-        List<SuggestedMenuResponse> menus = callAi(sourceIngredients, stock, resolveMaxMenus(request.getMaxMenus()),
-                resolveLanguage(request.getLanguage()));
+        List<SuggestedMenuResponse> menus = callAi(restaurant, sourceIngredients, stock,
+                resolveMaxMenus(request.getMaxMenus()), resolveLanguage(request.getLanguage()));
 
         return new MenuSuggestionResponse(request.getRestaurantId(), sourceIngredients, menus);
     }
 
     public IngredientMenuSuggestionResponse suggestMenusByIngredient(String restaurantId, String ingredientName,
                                                                      AppUser currentUser) {
-        validateRestaurantAccess(restaurantId, currentUser);
+        Restaurant restaurant = validateRestaurantAccess(restaurantId, currentUser);
         if (ingredientName == null || ingredientName.isBlank()) {
             throw new IllegalArgumentException("ingredientName is required");
         }
 
         List<Ingredient> stock = getAvailableStock(restaurantId);
         String normalizedIngredientName = ingredientName.trim();
-        List<SuggestedMenuResponse> menus = callAi(List.of(normalizedIngredientName), stock, DEFAULT_MAX_MENUS, "th");
+        List<SuggestedMenuResponse> menus = callAi(restaurant, List.of(normalizedIngredientName), stock, DEFAULT_MAX_MENUS, "th");
 
         return new IngredientMenuSuggestionResponse(restaurantId, normalizedIngredientName, menus);
     }
 
     public List<NearExpiryIngredientSuggestionResponse> getNearExpirySuggestions(String restaurantId,
                                                                                  AppUser currentUser) {
-        validateRestaurantAccess(restaurantId, currentUser);
+        Restaurant restaurant = validateRestaurantAccess(restaurantId, currentUser);
 
         List<Ingredient> stock = getAvailableStock(restaurantId);
         return stock.stream()
@@ -79,13 +80,13 @@ public class SuggestionService {
                         ingredient.getUnit(),
                         ingredient.getExpiryDate(),
                         daysLeft(ingredient),
-                        callAi(List.of(ingredient.getName()), stock, NEAR_EXPIRY_MENU_LIMIT, "th")
+                        callAi(restaurant, List.of(ingredient.getName()), stock, NEAR_EXPIRY_MENU_LIMIT, "th")
                 ))
                 .collect(Collectors.toList());
     }
 
-    private List<SuggestedMenuResponse> callAi(List<String> sourceIngredients, List<Ingredient> stock,
-                                               int maxMenus, String language) {
+    private List<SuggestedMenuResponse> callAi(Restaurant restaurant, List<String> sourceIngredients,
+                                               List<Ingredient> stock, int maxMenus, String language) {
         String systemPrompt = """
                 You are a restaurant inventory menu suggestion assistant.
                 Return only valid JSON. Do not include markdown, comments, or extra text.
@@ -107,6 +108,7 @@ public class SuggestionService {
                 """;
 
         String userPrompt = """
+                Restaurant type: %s
                 Suggest up to %d practical restaurant menu ideas in language: %s.
                 Prioritize using these source ingredients before they expire: %s.
                 Current restaurant stock:
@@ -117,10 +119,17 @@ public class SuggestionService {
                 - ingredientsInStock must only include items from current restaurant stock.
                 - missingIngredients should include common items needed but not found in stock.
                 - Prefer simple menus that a restaurant kitchen can actually prepare.
+                - Menus must match the restaurant type in cooking style, cuisine, and how dishes are served.
+                - If the restaurant type is not specified, suggest general menus that most restaurants can serve.
                 - priority should be HIGH when the source ingredient should be used urgently.
-                """.formatted(maxMenus, language, String.join(", ", sourceIngredients), formatStock(stock));
+                """.formatted(formatRestaurantType(restaurant), maxMenus, language, String.join(", ", sourceIngredients), formatStock(stock));
 
         return kkuAiClient.suggestMenus(systemPrompt, userPrompt);
+    }
+
+    private String formatRestaurantType(Restaurant restaurant) {
+        String restaurantType = restaurant.getRestaurantType();
+        return restaurantType == null || restaurantType.isBlank() ? "not specified" : restaurantType.trim();
     }
 
     private String formatStock(List<Ingredient> stock) {
@@ -146,7 +155,7 @@ public class SuggestionService {
                 .collect(Collectors.toList());
     }
 
-    private void validateRestaurantAccess(String restaurantId, AppUser currentUser) {
+    private Restaurant validateRestaurantAccess(String restaurantId, AppUser currentUser) {
         if (restaurantId == null || restaurantId.isBlank()) {
             throw new IllegalArgumentException("restaurantId is required");
         }
@@ -156,9 +165,8 @@ public class SuggestionService {
         if (!restaurantId.equals(currentUser.getRestaurantId())) {
             throw new IllegalArgumentException("Unauthorized to access this restaurant");
         }
-        if (!restaurantRepository.existsById(restaurantId)) {
-            throw new IllegalArgumentException("Restaurant not found");
-        }
+        return restaurantRepository.findById(restaurantId)
+                .orElseThrow(() -> new IllegalArgumentException("Restaurant not found"));
     }
 
     private boolean isNearExpiry(Ingredient ingredient) {

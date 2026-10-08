@@ -20,6 +20,9 @@ public class Restaurant {
     @Column(nullable = false)
     private String name;
 
+    @Column(length = 100)
+    private String restaurantType;
+
     @Column(nullable = false, length = 36)
     private String managerId;
 
@@ -77,6 +80,14 @@ public class Restaurant {
 
     public void setName(String name) {
         this.name = name;
+    }
+
+    public String getRestaurantType() {
+        return restaurantType;
+    }
+
+    public void setRestaurantType(String restaurantType) {
+        this.restaurantType = restaurantType;
     }
 
     public String getManagerId() {

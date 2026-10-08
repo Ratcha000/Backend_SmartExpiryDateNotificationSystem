@@ -290,9 +290,9 @@ OCR / Scan Support
 | GET | `/api/users/{id}` | Manager, Employee | ดูรายละเอียดผู้ใช้ตามรหัสผู้ใช้ |
 | PUT | `/api/users/{id}` | Manager, Employee | แก้ไขข้อมูลผู้ใช้ เช่น display name หรือข้อมูลที่ระบบอนุญาต |
 | GET | `/api/users?restaurantId=` | Manager | ดูรายชื่อผู้ใช้ โดยสามารถกรองตามร้านอาหารได้ |
-| POST | `/api/restaurants` | Manager | สร้างร้านอาหารใหม่และผูก manager เข้ากับร้าน |
+| POST | `/api/restaurants` | Manager | สร้างร้านอาหารใหม่และผูก manager เข้ากับร้าน (body: `name`, `restaurantType` ไม่บังคับ เช่น "ร้านอาหารตามสั่ง", "คาเฟ่") |
 | GET | `/api/restaurants/{id}` | Manager, Employee | ดูรายละเอียดร้านอาหารของร้านที่ผู้ใช้สังกัด |
-| PUT | `/api/restaurants/{id}` | Manager | แก้ไขข้อมูลร้านอาหาร |
+| PUT | `/api/restaurants/{id}` | Manager | แก้ไขข้อมูลร้านอาหาร (`name`, `restaurantType`; ถ้าไม่ส่ง `restaurantType` ค่าเดิมจะถูกล้าง) |
 | GET | `/api/restaurants/invite/{inviteCode}` | Public | ตรวจสอบ invite code และดูข้อมูลร้านเบื้องต้นก่อนเข้าร่วม |
 | POST | `/api/restaurants/{id}/invite-code` | Manager | สร้างหรือเปลี่ยน invite code สำหรับเชิญพนักงาน |
 | GET | `/api/restaurants/{id}/members` | Manager | ดูรายชื่อสมาชิกในร้าน |

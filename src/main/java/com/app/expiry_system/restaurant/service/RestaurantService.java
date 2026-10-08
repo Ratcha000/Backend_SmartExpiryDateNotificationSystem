@@ -38,6 +38,7 @@ public class RestaurantService {
 
         Restaurant restaurant = new Restaurant();
         restaurant.setName(request.getName().trim());
+        restaurant.setRestaurantType(normalizeRestaurantType(request.getRestaurantType()));
         restaurant.setManagerId(manager.getId());
         restaurant.setInviteCode(generateUniqueInviteCode());
 
@@ -74,6 +75,7 @@ public class RestaurantService {
         }
 
         restaurant.setName(request.getName().trim());
+        restaurant.setRestaurantType(normalizeRestaurantType(request.getRestaurantType()));
         Restaurant updated = restaurantRepository.save(restaurant);
         return toResponse(updated);
     }
@@ -133,6 +135,13 @@ public class RestaurantService {
         }
     }
 
+    private String normalizeRestaurantType(String restaurantType) {
+        if (restaurantType == null || restaurantType.isBlank()) {
+            return null;
+        }
+        return restaurantType.trim();
+    }
+
     private String generateUniqueInviteCode() {
         String inviteCode;
         do {
@@ -145,6 +154,7 @@ public class RestaurantService {
         return new RestaurantResponse(
                 restaurant.getId(),
                 restaurant.getName(),
+                restaurant.getRestaurantType(),
                 restaurant.getManagerId(),
                 restaurant.getInviteCode(),
                 restaurant.getCreatedAt(),

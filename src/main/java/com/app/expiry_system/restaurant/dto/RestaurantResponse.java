@@ -6,14 +6,16 @@ public class RestaurantResponse {
 
     private String id;
     private String name;
+    private String restaurantType;
     private String managerId;
     private String inviteCode;
     private Instant createdAt;
     private Instant updatedAt;
 
-    public RestaurantResponse(String id, String name, String managerId, String inviteCode, Instant createdAt, Instant updatedAt) {
+    public RestaurantResponse(String id, String name, String restaurantType, String managerId, String inviteCode, Instant createdAt, Instant updatedAt) {
         this.id = id;
         this.name = name;
+        this.restaurantType = restaurantType;
         this.managerId = managerId;
         this.inviteCode = inviteCode;
         this.createdAt = createdAt;
@@ -35,6 +37,14 @@ public class RestaurantResponse {
 
     public void setName(String name) {
         this.name = name;
+    }
+
+    public String getRestaurantType() {
+        return restaurantType;
+    }
+
+    public void setRestaurantType(String restaurantType) {
+        this.restaurantType = restaurantType;
     }
 
     public String getManagerId() {
