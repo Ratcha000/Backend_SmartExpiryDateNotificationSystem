@@ -161,9 +161,7 @@ public class IngredientService {
     @Transactional
     public IngredientResponse adjustQuantity(String id, QuantityAdjustmentRequest request, AppUser currentUser) {
         Ingredient ingredient = findAccessibleIngredient(id, currentUser);
-        if (currentUser.getRole() != UserRole.MANAGER) {
-            throw new ForbiddenException("Only Managers can adjust ingredient quantity directly");
-        }
+        requireManager(currentUser, "Only Managers can adjust ingredient quantity directly");
 
         BigDecimal before = ingredient.getQuantity();
         BigDecimal after = request.getQuantity();
@@ -193,6 +191,7 @@ public class IngredientService {
     @Transactional
     public IngredientResponse deleteIngredient(String id, NoteRequest request, AppUser currentUser) {
         Ingredient ingredient = findAccessibleIngredient(id, currentUser);
+        requireManager(currentUser, "Only Managers can delete ingredients");
         ingredient.setStatus(IngredientStatus.DELETED);
         ingredient.setUpdatedBy(currentUser.getId());
 
@@ -204,6 +203,11 @@ public class IngredientService {
     @Transactional
     public IngredientResponse updateStatus(String id, IngredientStatusUpdateRequest request, AppUser currentUser) {
         Ingredient ingredient = findAccessibleIngredient(id, currentUser);
+        // Deleting (or restoring a deleted ingredient) through the generic status endpoint
+        // must follow the same rule as PATCH /{id}/delete.
+        if (request.getStatus() == IngredientStatus.DELETED || ingredient.getStatus() == IngredientStatus.DELETED) {
+            requireManager(currentUser, "Only Managers can delete or restore ingredients");
+        }
         validateStatusChangeConsistency(request.getStatus(), ingredient.getQuantity());
         ingredient.setStatus(request.getStatus());
         if (request.getStatus() == IngredientStatus.USED) {
@@ -274,6 +278,7 @@ public class IngredientService {
         ingredient.setQuantity(normalize(request.getQuantity()));
         ingredient.setUnit(request.getUnit().trim());
         ingredient.setCategoryUnitHint(blankToNull(request.getCategoryUnitHint()));
+        ingredient.setStorageLocation(blankToNull(request.getStorageLocation()));
         ingredient.setExpiryDate(request.getExpiryDate());
         ingredient.setNotifyDaysBefore(request.getNotifyDaysBefore());
         ingredient.setScannedBy(blankToNull(request.getScannedBy()));
@@ -287,6 +292,7 @@ public class IngredientService {
         ingredient.setName(lotName + " - " + partName);
         ingredient.setLotId(lotId);
         ingredient.setLotName(lotName);
+        ingredient.setStorageLocation(blankToNull(request.getStorageLocation()));
         ingredient.setCategory(request.getCategory().trim().toLowerCase(Locale.ROOT));
         ingredient.setInitialQuantity(normalize(item.getInitialQuantity()));
         ingredient.setQuantity(normalize(item.getQuantity()));
@@ -303,6 +309,12 @@ public class IngredientService {
                 .orElseThrow(() -> new IllegalArgumentException("Ingredient not found"));
         validateRestaurantAccess(ingredient.getRestaurantId(), currentUser);
         return ingredient;
+    }
+
+    private void requireManager(AppUser currentUser, String message) {
+        if (currentUser.getRole() != UserRole.MANAGER) {
+            throw new ForbiddenException(message);
+        }
     }
 
     private void validateRestaurantAccess(String restaurantId, AppUser currentUser) {
@@ -369,6 +381,7 @@ public class IngredientService {
                 ingredient.getQuantity(),
                 ingredient.getUnit(),
                 ingredient.getCategoryUnitHint(),
+                ingredient.getStorageLocation(),
                 ingredient.getExpiryDate(),
                 ingredient.getNotifyDaysBefore(),
                 ingredient.getStatus(),

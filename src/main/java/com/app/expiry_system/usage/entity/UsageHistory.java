@@ -5,6 +5,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
@@ -12,7 +13,10 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(name = "usage_history")
+@Table(name = "usage_history", indexes = {
+        @Index(name = "idx_usage_history_restaurant_performed", columnList = "restaurantId, performedAt"),
+        @Index(name = "idx_usage_history_restaurant_ingredient", columnList = "restaurantId, ingredientId, performedAt")
+})
 public class UsageHistory {
 
     @Id

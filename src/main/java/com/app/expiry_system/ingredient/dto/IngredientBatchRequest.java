@@ -4,6 +4,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -23,6 +24,9 @@ public class IngredientBatchRequest {
     private String unit;
 
     private String categoryUnitHint;
+
+    @Size(max = 100)
+    private String storageLocation;
 
     @NotNull
     private LocalDate expiryDate;
@@ -68,6 +72,14 @@ public class IngredientBatchRequest {
 
     public void setUnit(String unit) {
         this.unit = unit;
+    }
+
+    public String getStorageLocation() {
+        return storageLocation;
+    }
+
+    public void setStorageLocation(String storageLocation) {
+        this.storageLocation = storageLocation;
     }
 
     public String getCategoryUnitHint() {

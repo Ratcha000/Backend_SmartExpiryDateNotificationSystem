@@ -36,7 +36,7 @@ expiry-system/.env
 
 > **สำคัญ (production):** ต้องตั้ง `JWT_SECRET` (ยาวอย่างน้อย 32 ตัวอักษร) เสมอ
 > ระบบไม่มีค่า default ให้แล้ว ยกเว้น profile `dev` ถ้าไม่ได้ตั้ง แอปจะหยุดทำงานตอน start
-> และก่อน deploy เวอร์ชันที่มีตาราง `refresh_tokens` ครั้งแรก ให้รัน `doc/sql/refresh_tokens.sql` บน Supabase
+> และก่อน deploy ถ้า prod ใช้ `validate` ให้รันไฟล์ใน `doc/sql/` (`refresh_tokens.sql`, `ingredient_storage_location_and_usage_index.sql`) บน Supabase
 > (profile `prod` ใช้ `ddl-auto: validate` จึงไม่สร้างตารางให้เอง)
 
 ## 4. คำสั่งรัน backend

@@ -2,7 +2,9 @@ package com.app.expiry_system.ingredient.service;
 
 import com.app.expiry_system.common.exception.ForbiddenException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.app.expiry_system.auth.entity.AppUser;
 import com.app.expiry_system.auth.entity.UserRole;
@@ -10,6 +12,7 @@ import com.app.expiry_system.auth.repository.AppUserRepository;
 import com.app.expiry_system.ingredient.dto.IngredientBatchItemRequest;
 import com.app.expiry_system.ingredient.dto.IngredientBatchRequest;
 import com.app.expiry_system.ingredient.dto.IngredientRequest;
+import com.app.expiry_system.ingredient.dto.IngredientStatusUpdateRequest;
 import com.app.expiry_system.ingredient.dto.QuantityAdjustmentRequest;
 import com.app.expiry_system.ingredient.dto.QuantityChangeRequest;
 import com.app.expiry_system.ingredient.entity.IngredientStatus;
@@ -170,5 +173,91 @@ class IngredientServiceIntegrationTest {
 
         assertThrows(ForbiddenException.class,
                 () -> ingredientService.adjustQuantity(created.getId(), adjust, employee));
+    }
+
+    @Test
+    void storageLocation_isSavedReturnedUpdatedAndCleared() {
+        IngredientRequest request = ingredientRequest("Shrimp");
+        request.setStorageLocation("  ตู้แช่แข็ง ชั้น 2  ");
+
+        var created = ingredientService.createIngredient(request, employee);
+        assertEquals("ตู้แช่แข็ง ชั้น 2", created.getStorageLocation());
+
+        request.setStorageLocation("ตู้เย็นหลังร้าน");
+        var moved = ingredientService.updateIngredient(created.getId(), request, employee);
+        assertEquals("ตู้เย็นหลังร้าน", moved.getStorageLocation());
+        assertEquals("ตู้เย็นหลังร้าน", ingredientService.getIngredient(created.getId(), employee).getStorageLocation());
+
+        // PUT replaces the whole ingredient: omitting storageLocation clears it
+        request.setStorageLocation(null);
+        assertNull(ingredientService.updateIngredient(created.getId(), request, employee).getStorageLocation());
+    }
+
+    @Test
+    void storageLocation_batchAppliesToEveryPartOfTheLot() {
+        IngredientBatchRequest request = new IngredientBatchRequest();
+        request.setRestaurantId(restaurant.getId());
+        request.setLotName("Chicken");
+        request.setCategory("meat");
+        request.setUnit("kg");
+        request.setExpiryDate(LocalDate.now().plusDays(3));
+        request.setNotifyDaysBefore(1);
+        request.setStorageLocation("ช่องฟรีซ");
+
+        IngredientBatchItemRequest wing = new IngredientBatchItemRequest();
+        wing.setPartName("Wing");
+        wing.setInitialQuantity(new BigDecimal("2"));
+        wing.setQuantity(new BigDecimal("2"));
+        IngredientBatchItemRequest thigh = new IngredientBatchItemRequest();
+        thigh.setPartName("Thigh");
+        thigh.setInitialQuantity(new BigDecimal("3"));
+        thigh.setQuantity(new BigDecimal("3"));
+        request.setItems(List.of(wing, thigh));
+
+        var created = ingredientService.createIngredientsBatch(request, employee);
+        assertTrue(created.stream().allMatch(item -> "ช่องฟรีซ".equals(item.getStorageLocation())));
+    }
+
+    @Test
+    void employeeCannotDeleteIngredient_managerCan() {
+        var created = ingredientService.createIngredient(ingredientRequest("Basil"), employee);
+
+        assertThrows(ForbiddenException.class,
+                () -> ingredientService.deleteIngredient(created.getId(), null, employee));
+        assertEquals(IngredientStatus.ACTIVE, ingredientService.getIngredient(created.getId(), manager).getStatus());
+
+        var deleted = ingredientService.deleteIngredient(created.getId(), null, manager);
+        assertEquals(IngredientStatus.DELETED, deleted.getStatus());
+    }
+
+    @Test
+    void employeeCannotDeleteOrRestoreThroughStatusEndpoint() {
+        var created = ingredientService.createIngredient(ingredientRequest("Chili"), employee);
+
+        IngredientStatusUpdateRequest toDeleted = new IngredientStatusUpdateRequest();
+        toDeleted.setStatus(IngredientStatus.DELETED);
+        assertThrows(ForbiddenException.class,
+                () -> ingredientService.updateStatus(created.getId(), toDeleted, employee));
+
+        ingredientService.deleteIngredient(created.getId(), null, manager);
+
+        IngredientStatusUpdateRequest restore = new IngredientStatusUpdateRequest();
+        restore.setStatus(IngredientStatus.ACTIVE);
+        assertThrows(ForbiddenException.class,
+                () -> ingredientService.updateStatus(created.getId(), restore, employee));
+        assertEquals(IngredientStatus.ACTIVE, ingredientService.updateStatus(created.getId(), restore, manager).getStatus());
+    }
+
+    private IngredientRequest ingredientRequest(String name) {
+        IngredientRequest request = new IngredientRequest();
+        request.setRestaurantId(restaurant.getId());
+        request.setName(name);
+        request.setCategory("vegetable");
+        request.setInitialQuantity(new BigDecimal("1.0"));
+        request.setQuantity(new BigDecimal("1.0"));
+        request.setUnit("kg");
+        request.setExpiryDate(LocalDate.now().plusDays(4));
+        request.setNotifyDaysBefore(1);
+        return request;
     }
 }

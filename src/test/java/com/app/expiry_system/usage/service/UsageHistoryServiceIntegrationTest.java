@@ -2,12 +2,14 @@ package com.app.expiry_system.usage.service;
 
 import com.app.expiry_system.common.exception.ForbiddenException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.app.expiry_system.auth.entity.AppUser;
 import com.app.expiry_system.auth.entity.UserRole;
 import com.app.expiry_system.auth.repository.AppUserRepository;
 import com.app.expiry_system.ingredient.dto.IngredientRequest;
+import com.app.expiry_system.ingredient.dto.QuantityChangeRequest;
 import com.app.expiry_system.ingredient.service.IngredientService;
 import com.app.expiry_system.restaurant.entity.Restaurant;
 import com.app.expiry_system.restaurant.repository.RestaurantRepository;
@@ -105,5 +107,47 @@ class UsageHistoryServiceIntegrationTest {
     void employeeCannotReadHistoryReports() {
         assertThrows(ForbiddenException.class,
                 () -> usageHistoryService.getHistories(restaurant.getId(), null, null, employee));
+    }
+
+    @Test
+    void histories_includePerformerName_filteredByIngredient_newestFirst() {
+        IngredientRequest other = new IngredientRequest();
+        other.setRestaurantId(restaurant.getId());
+        other.setName("Coconut milk");
+        other.setCategory("dry");
+        other.setInitialQuantity(new BigDecimal("2.0"));
+        other.setQuantity(new BigDecimal("2.0"));
+        other.setUnit("box");
+        other.setExpiryDate(LocalDate.now().plusDays(10));
+        other.setNotifyDaysBefore(2);
+        String otherId = ingredientService.createIngredient(other, manager).getId();
+
+        QuantityChangeRequest consume = new QuantityChangeRequest();
+        consume.setQuantity(new BigDecimal("1.0"));
+        ingredientService.consumeIngredient(ingredientId, consume, employee);
+
+        var histories = usageHistoryService.getHistories(restaurant.getId(), ingredientId, null, manager);
+
+        assertEquals(2, histories.size()); // ADDED + CONSUMED for palm sugar only
+        assertTrue(histories.stream().allMatch(item -> item.getIngredientId().equals(ingredientId)));
+        assertTrue(histories.stream().noneMatch(item -> item.getIngredientId().equals(otherId)));
+        assertTrue(!histories.get(0).getPerformedAt().isBefore(histories.get(1).getPerformedAt()));
+        assertTrue(histories.stream().allMatch(item -> "Employee".equals(item.getPerformedByName())));
+
+        var consumed = usageHistoryService.getHistories(restaurant.getId(), null, "consumed", manager);
+        assertEquals(1, consumed.size());
+        assertEquals(UsageActionType.CONSUMED, consumed.get(0).getActionType());
+
+        assertTrue(usageHistoryService.getHistories(restaurant.getId(), null, "NOT_A_TYPE", manager).isEmpty());
+    }
+
+    @Test
+    void performerName_stillResolvedAfterMemberLeavesRestaurant() {
+        employee.setRestaurantId(null);
+        appUserRepository.save(employee);
+
+        var histories = usageHistoryService.getHistories(restaurant.getId(), ingredientId, "ADDED", manager);
+        assertEquals("Employee", histories.get(0).getPerformedByName());
+        assertEquals("Employee", usageHistoryService.getHistoryById(histories.get(0).getId(), manager).getPerformedByName());
     }
 }

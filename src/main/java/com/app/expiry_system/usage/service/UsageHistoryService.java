@@ -3,16 +3,20 @@ package com.app.expiry_system.usage.service;
 import com.app.expiry_system.common.exception.ForbiddenException;
 import com.app.expiry_system.auth.entity.AppUser;
 import com.app.expiry_system.auth.entity.UserRole;
+import com.app.expiry_system.auth.repository.AppUserRepository;
 import com.app.expiry_system.ingredient.entity.Ingredient;
 import com.app.expiry_system.ingredient.repository.IngredientRepository;
 import com.app.expiry_system.restaurant.repository.RestaurantRepository;
 import com.app.expiry_system.usage.dto.UsageHistoryRequest;
 import com.app.expiry_system.usage.dto.UsageHistoryResponse;
+import com.app.expiry_system.usage.entity.UsageActionType;
 import com.app.expiry_system.usage.entity.UsageHistory;
 import com.app.expiry_system.usage.repository.UsageHistoryRepository;
 import java.math.BigDecimal;
-import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,10 +27,13 @@ public class UsageHistoryService {
     private final UsageHistoryRepository usageHistoryRepository;
     private final IngredientRepository ingredientRepository;
     private final RestaurantRepository restaurantRepository;
+    private final AppUserRepository appUserRepository;
 
     public UsageHistoryService(UsageHistoryRepository usageHistoryRepository,
                                IngredientRepository ingredientRepository,
-                               RestaurantRepository restaurantRepository) {
+                               RestaurantRepository restaurantRepository,
+                               AppUserRepository appUserRepository) {
+        this.appUserRepository = appUserRepository;
         this.usageHistoryRepository = usageHistoryRepository;
         this.ingredientRepository = ingredientRepository;
         this.restaurantRepository = restaurantRepository;
@@ -48,26 +55,42 @@ public class UsageHistoryService {
         history.setRestaurantId(ingredient.getRestaurantId());
         history.setNote(blankToNull(request.getNote()));
 
-        return toResponse(usageHistoryRepository.save(history));
+        return toResponse(usageHistoryRepository.save(history), currentUser.getDisplayName());
     }
 
     public List<UsageHistoryResponse> getHistories(String restaurantId, String ingredientId, String actionType, AppUser currentUser) {
         validateManagerRestaurantAccess(restaurantId, currentUser);
 
-        return usageHistoryRepository.findByRestaurantId(restaurantId).stream()
-                .filter(history -> ingredientId == null || ingredientId.isBlank() || history.getIngredientId().equals(ingredientId))
-                .filter(history -> actionType == null || actionType.isBlank()
-                        || history.getActionType().name().equalsIgnoreCase(actionType.trim()))
-                .sorted(Comparator.comparing(UsageHistory::getPerformedAt).reversed())
-                .map(this::toResponse)
-                .collect(Collectors.toList());
+        boolean byIngredient = ingredientId != null && !ingredientId.isBlank();
+        boolean byAction = actionType != null && !actionType.isBlank();
+        UsageActionType action = null;
+        if (byAction) {
+            action = parseActionType(actionType);
+            if (action == null) {
+                return List.of(); // unknown action type matches nothing (previous behaviour)
+            }
+        }
+
+        List<UsageHistory> histories;
+        if (byIngredient && byAction) {
+            histories = usageHistoryRepository.findByRestaurantIdAndIngredientIdAndActionTypeOrderByPerformedAtDesc(
+                    restaurantId, ingredientId.trim(), action);
+        } else if (byIngredient) {
+            histories = usageHistoryRepository.findByRestaurantIdAndIngredientIdOrderByPerformedAtDesc(
+                    restaurantId, ingredientId.trim());
+        } else if (byAction) {
+            histories = usageHistoryRepository.findByRestaurantIdAndActionTypeOrderByPerformedAtDesc(restaurantId, action);
+        } else {
+            histories = usageHistoryRepository.findByRestaurantIdOrderByPerformedAtDesc(restaurantId);
+        }
+        return toResponses(histories);
     }
 
     public UsageHistoryResponse getHistoryById(String id, AppUser currentUser) {
         UsageHistory history = usageHistoryRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Usage history not found"));
         validateManagerRestaurantAccess(history.getRestaurantId(), currentUser);
-        return toResponse(history);
+        return toResponses(List.of(history)).get(0);
     }
 
     private Ingredient findAccessibleIngredient(String id, AppUser currentUser) {
@@ -99,7 +122,28 @@ public class UsageHistoryService {
         }
     }
 
-    private UsageHistoryResponse toResponse(UsageHistory history) {
+    /**
+     * Resolves performedBy (user id) to a display name with one query for the whole list.
+     * Members who left the restaurant still resolve, because the user row is kept.
+     */
+    private List<UsageHistoryResponse> toResponses(List<UsageHistory> histories) {
+        Set<String> userIds = histories.stream().map(UsageHistory::getPerformedBy).collect(Collectors.toSet());
+        Map<String, String> names = appUserRepository.findAllById(userIds).stream()
+                .collect(Collectors.toMap(AppUser::getId, AppUser::getDisplayName));
+        return histories.stream()
+                .map(history -> toResponse(history, names.get(history.getPerformedBy())))
+                .collect(Collectors.toList());
+    }
+
+    private UsageActionType parseActionType(String actionType) {
+        try {
+            return UsageActionType.valueOf(actionType.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException exception) {
+            return null;
+        }
+    }
+
+    private UsageHistoryResponse toResponse(UsageHistory history, String performedByName) {
         return new UsageHistoryResponse(
                 history.getId(),
                 history.getIngredientId(),
@@ -110,6 +154,7 @@ public class UsageHistoryService {
                 history.getQuantityBefore(),
                 history.getQuantityAfter(),
                 history.getPerformedBy(),
+                performedByName,
                 history.getPerformedAt(),
                 history.getRestaurantId(),
                 history.getNote()

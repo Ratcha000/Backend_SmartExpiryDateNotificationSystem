@@ -123,7 +123,7 @@ public class IngredientController {
     }
 
     @PatchMapping("/{id}/delete")
-    @Operation(summary = "Soft delete ingredient", description = "Roles: Manager, Employee")
+    @Operation(summary = "Soft delete ingredient (Manager only)", description = "Roles: Manager only. Employee → 403")
     public ResponseEntity<IngredientResponse> deleteIngredient(
             @PathVariable String id,
             @RequestBody(required = false) NoteRequest request,
@@ -132,7 +132,7 @@ public class IngredientController {
     }
 
     @PatchMapping("/{id}/status")
-    @Operation(summary = "Update ingredient status", description = "Roles: Manager, Employee")
+    @Operation(summary = "Update ingredient status", description = "Roles: Manager, Employee. Setting DELETED or changing a DELETED ingredient: Manager only (403)")
     public ResponseEntity<IngredientResponse> updateStatus(
             @PathVariable String id,
             @Valid @RequestBody IngredientStatusUpdateRequest request,

@@ -17,6 +17,7 @@ public class IngredientResponse {
     private BigDecimal quantity;
     private String unit;
     private String categoryUnitHint;
+    private String storageLocation;
     private LocalDate expiryDate;
     private Integer notifyDaysBefore;
     private IngredientStatus status;
@@ -31,7 +32,7 @@ public class IngredientResponse {
     private Instant updatedAt;
 
     public IngredientResponse(String id, String restaurantId, String name, String lotId, String lotName, String category, BigDecimal initialQuantity,
-                              BigDecimal quantity, String unit, String categoryUnitHint, LocalDate expiryDate,
+                              BigDecimal quantity, String unit, String categoryUnitHint, String storageLocation, LocalDate expiryDate,
                               Integer notifyDaysBefore, IngredientStatus status, long daysLeft, boolean expiring,
                               boolean expired, String scannedBy, Instant scannedAt, Instant lastUsedAt, String updatedBy,
                               Instant createdAt, Instant updatedAt) {
@@ -45,6 +46,7 @@ public class IngredientResponse {
         this.quantity = quantity;
         this.unit = unit;
         this.categoryUnitHint = categoryUnitHint;
+        this.storageLocation = storageLocation;
         this.expiryDate = expiryDate;
         this.notifyDaysBefore = notifyDaysBefore;
         this.status = status;
@@ -69,6 +71,7 @@ public class IngredientResponse {
     public BigDecimal getQuantity() { return quantity; }
     public String getUnit() { return unit; }
     public String getCategoryUnitHint() { return categoryUnitHint; }
+    public String getStorageLocation() { return storageLocation; }
     public LocalDate getExpiryDate() { return expiryDate; }
     public Integer getNotifyDaysBefore() { return notifyDaysBefore; }
     public IngredientStatus getStatus() { return status; }

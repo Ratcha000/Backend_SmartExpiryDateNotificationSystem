@@ -49,13 +49,13 @@
 | POST | `/api/ingredients` | ✗ | ✓ | ✓ | เพิ่มวัตถุดิบใหม่ในร้านของตัวเอง |
 | GET | `/api/ingredients` | ✗ | ✓ | ✓ | ดูรายการวัตถุดิบ โดยส่ง `restaurantId` และ filter เพิ่มได้ |
 | GET | `/api/ingredients/{id}` | ✗ | ✓ | ✓ | ดูรายละเอียดวัตถุดิบตาม id |
-| PUT | `/api/ingredients/{id}` | ✗ | ✓ | ✓ | แก้ไขข้อมูลวัตถุดิบ |
+| PUT | `/api/ingredients/{id}` | ✗ | ✓ | ✓ | แก้ไขข้อมูลวัตถุดิบ รวมถึง `storageLocation` |
 | PATCH | `/api/ingredients/{id}/consume` | ✗ | ✓ | ✓ | ตัดจำนวนวัตถุดิบจากการใช้งาน |
 | PATCH | `/api/ingredients/{id}/restock` | ✗ | ✓ | ✓ | เติมสต็อกวัตถุดิบ |
 | PATCH | `/api/ingredients/{id}/adjust-quantity` | ✗ | ✓ | ✗ | ปรับจำนวนคงเหลือโดยตรง เฉพาะ manager |
 | PATCH | `/api/ingredients/{id}/used` | ✗ | ✓ | ✓ | ทำเครื่องหมายว่าวัตถุดิบถูกใช้หมดแล้ว |
-| PATCH | `/api/ingredients/{id}/delete` | ✗ | ✓ | ✓ | ลบแบบ soft delete |
-| PATCH | `/api/ingredients/{id}/status` | ✗ | ✓ | ✓ | เปลี่ยนสถานะวัตถุดิบ |
+| PATCH | `/api/ingredients/{id}/delete` | ✗ | ✓ | ✗ | ลบแบบ soft delete เฉพาะ manager (employee → `403`) |
+| PATCH | `/api/ingredients/{id}/status` | ✗ | ✓ | ✓ | เปลี่ยนสถานะวัตถุดิบ ยกเว้นตั้งเป็น `DELETED` หรือแก้ของที่ถูกลบแล้ว ซึ่งทำได้เฉพาะ manager |
 | GET | `/api/ingredients/expiring` | ✗ | ✓ | ✓ | ดูวัตถุดิบที่ใกล้หมดอายุในร้าน |
 | GET | `/api/ingredients/expired` | ✗ | ✓ | ✓ | ดูวัตถุดิบที่หมดอายุในร้าน |
 | GET | `/api/ingredients/low-stock` | ✗ | ✓ | ✓ | ดูวัตถุดิบที่สต็อกต่ำในร้าน |

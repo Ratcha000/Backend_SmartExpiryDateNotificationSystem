@@ -48,6 +48,10 @@ public class Ingredient {
     @Column(length = 50)
     private String categoryUnitHint;
 
+    /** Where the ingredient is kept, e.g. "ตู้เย็นช่องแช่แข็ง". Free text, optional. */
+    @Column(length = 100)
+    private String storageLocation;
+
     @Column(nullable = false)
     private LocalDate expiryDate;
 
@@ -164,6 +168,14 @@ public class Ingredient {
 
     public void setUnit(String unit) {
         this.unit = unit;
+    }
+
+    public String getStorageLocation() {
+        return storageLocation;
+    }
+
+    public void setStorageLocation(String storageLocation) {
+        this.storageLocation = storageLocation;
     }
 
     public String getCategoryUnitHint() {

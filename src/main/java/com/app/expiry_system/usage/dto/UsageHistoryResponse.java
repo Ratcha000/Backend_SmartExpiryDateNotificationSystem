@@ -15,13 +15,15 @@ public class UsageHistoryResponse {
     private BigDecimal quantityBefore;
     private BigDecimal quantityAfter;
     private String performedBy;
+    /** Display name of performedBy; null only if that user no longer exists. */
+    private String performedByName;
     private Instant performedAt;
     private String restaurantId;
     private String note;
 
     public UsageHistoryResponse(String id, String ingredientId, String ingredientName, UsageActionType actionType,
                                 BigDecimal quantityChanged, String unit, BigDecimal quantityBefore,
-                                BigDecimal quantityAfter, String performedBy, Instant performedAt,
+                                BigDecimal quantityAfter, String performedBy, String performedByName, Instant performedAt,
                                 String restaurantId, String note) {
         this.id = id;
         this.ingredientId = ingredientId;
@@ -32,6 +34,7 @@ public class UsageHistoryResponse {
         this.quantityBefore = quantityBefore;
         this.quantityAfter = quantityAfter;
         this.performedBy = performedBy;
+        this.performedByName = performedByName;
         this.performedAt = performedAt;
         this.restaurantId = restaurantId;
         this.note = note;
@@ -71,6 +74,10 @@ public class UsageHistoryResponse {
 
     public String getPerformedBy() {
         return performedBy;
+    }
+
+    public String getPerformedByName() {
+        return performedByName;
     }
 
     public Instant getPerformedAt() {

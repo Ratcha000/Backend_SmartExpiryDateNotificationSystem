@@ -97,6 +97,7 @@
 - quantity
 - unit
 - categoryUnitHint optional สำหรับใช้เป็น preset ฝั่ง UI
+- storageLocation optional ที่จัดเก็บ (ข้อความอิสระ ไม่เกิน 100 ตัวอักษร) เช่น "ตู้แช่แข็ง ชั้น 2"
 - expiryDate
 - notifyDaysBefore
 - status: active, used, deleted, expired
@@ -112,11 +113,12 @@
 - ingredientId
 - ingredientName
 - actionType: added, edited, consumed, restocked, adjusted, used, deleted
-- quantityChanged
+- quantityChanged (ค่าสัมบูรณ์เสมอ ทิศทางของ ADJUSTED ดูจาก quantityBefore → quantityAfter)
 - unit
 - quantityBefore
 - quantityAfter
-- performedBy
+- performedBy (user id)
+- performedByName (ชื่อที่แสดงของผู้ทำรายการ ยังได้ชื่อแม้สมาชิกออกจากร้านไปแล้ว)
 - performedAt
 - restaurantId
 - note
@@ -301,22 +303,22 @@ OCR / Scan Support
 | GET | `/api/restaurants/invite/{inviteCode}` | Public | ตรวจสอบ invite code และดูข้อมูลร้านเบื้องต้นก่อนเข้าร่วม |
 | POST | `/api/restaurants/{id}/invite-code` | Manager | สร้างหรือเปลี่ยน invite code สำหรับเชิญพนักงาน |
 | GET | `/api/restaurants/{id}/members` | Manager | ดูรายชื่อสมาชิกในร้าน |
-| POST | `/api/ingredients` | Manager, Employee | เพิ่มวัตถุดิบใหม่เข้าสู่ระบบของร้าน |
-| POST | `/api/ingredients/batch` | Manager, Employee | เพิ่มวัตถุดิบหลายรายการพร้อมกันใน lot เดียว เช่น เพิ่มเนื้อหมูหลายชิ้นส่วนโดยใช้วันหมดอายุและหน่วยร่วมกัน |
+| POST | `/api/ingredients` | Manager, Employee | เพิ่มวัตถุดิบใหม่เข้าสู่ระบบของร้าน (รับ `storageLocation` ได้ ไม่บังคับ) |
+| POST | `/api/ingredients/batch` | Manager, Employee | เพิ่มวัตถุดิบหลายรายการพร้อมกันใน lot เดียว เช่น เพิ่มเนื้อหมูหลายชิ้นส่วนโดยใช้วันหมดอายุและหน่วยร่วมกัน (`storageLocation` ระดับ lot ใช้กับทุกชิ้น) |
 | GET | `/api/ingredients?restaurantId=&status=&category=` | Manager, Employee | ดูรายการวัตถุดิบโดยกรองตามร้าน สถานะ และหมวดหมู่ได้ พร้อมข้อมูล quantity และ unit |
 | GET | `/api/ingredients/{id}` | Manager, Employee | ดูรายละเอียดวัตถุดิบรายชิ้น รวมทั้ง quantity คงเหลือและ unit |
-| PUT | `/api/ingredients/{id}` | Manager, Employee | แก้ไขข้อมูลวัตถุดิบ เช่น ชื่อ หมวดหมู่ quantity unit วันหมดอายุ และการแจ้งเตือน |
+| PUT | `/api/ingredients/{id}` | Manager, Employee | แก้ไขข้อมูลวัตถุดิบ เช่น ชื่อ หมวดหมู่ quantity unit วันหมดอายุ การแจ้งเตือน และ `storageLocation` (PUT แทนที่ทั้งก้อน ถ้าไม่ส่ง `storageLocation` ค่าเดิมจะถูกล้าง) |
 | PATCH | `/api/ingredients/{id}/consume` | Manager, Employee | หักปริมาณวัตถุดิบตามจำนวนที่ใช้ และบันทึก quantity before/after |
 | PATCH | `/api/ingredients/{id}/restock` | Manager, Employee | เพิ่มปริมาณวัตถุดิบในรายการเดิมสำหรับของที่เติมเข้ามา |
-| PATCH | `/api/ingredients/{id}/adjust-quantity` | Manager | ปรับ quantity โดยตรงจากการนับของจริงหรือแก้ข้อมูลผิดพลาด |
+| PATCH | `/api/ingredients/{id}/adjust-quantity` | Manager | ปรับ quantity โดยตรงจากการนับของจริงหรือแก้ข้อมูลผิดพลาด body: `{ "quantity": n, "reason": "..." }` (ใช้ `reason` ไม่ใช่ `note`) |
 | PATCH | `/api/ingredients/{id}/used` | Manager, Employee | ปิดรายการวัตถุดิบเป็น used แบบ explicit เมื่อไม่ใช้ flow consume เป็นหลัก |
-| PATCH | `/api/ingredients/{id}/delete` | Manager, Employee | เปลี่ยนสถานะวัตถุดิบเป็น deleted และบันทึกประวัติการใช้งาน |
-| PATCH | `/api/ingredients/{id}/status` | Manager, Employee | ปรับสถานะวัตถุดิบตาม workflow ของร้าน |
+| PATCH | `/api/ingredients/{id}/delete` | Manager | เปลี่ยนสถานะวัตถุดิบเป็น deleted และบันทึกประวัติการใช้งาน (Employee → `403`) |
+| PATCH | `/api/ingredients/{id}/status` | Manager, Employee | ปรับสถานะวัตถุดิบตาม workflow ของร้าน การตั้งเป็น `DELETED` หรือแก้วัตถุดิบที่ถูกลบแล้ว ทำได้เฉพาะ Manager (Employee → `403`) |
 | GET | `/api/ingredients/expiring?restaurantId=` | Manager, Employee | ดูรายการวัตถุดิบที่ใกล้หมดอายุ |
 | GET | `/api/ingredients/expired?restaurantId=` | Manager, Employee | ดูรายการวัตถุดิบที่หมดอายุแล้ว |
 | GET | `/api/ingredients/low-stock?restaurantId=` | Manager, Employee | ดูรายการวัตถุดิบที่ปริมาณคงเหลืออยู่ในระดับต่ำเพื่อช่วยวางแผนการซื้อ |
 | POST | `/api/usage-history` | Manager, Employee | บันทึกเหตุการณ์การใช้งานหรือการเปลี่ยนแปลงวัตถุดิบ รวมถึง quantity movement |
-| GET | `/api/usage-history?restaurantId=&ingredientId=&actionType=` | Manager | ดูประวัติการใช้งานของร้านโดยกรองตามวัตถุดิบหรือประเภทเหตุการณ์ได้ |
+| GET | `/api/usage-history?restaurantId=&ingredientId=&actionType=` | Manager | ดูประวัติการใช้งานของร้านโดยกรองตามวัตถุดิบหรือประเภทเหตุการณ์ได้ (กรองที่ฐานข้อมูล เรียงใหม่ → เก่า มี `performedByName`) |
 | GET | `/api/usage-history/{id}` | Manager | ดูรายละเอียดประวัติการใช้งานแต่ละรายการ |
 | POST | `/api/suggestions/menu` | Manager, Employee | ขอเมนูแนะนำจากวัตถุดิบที่มีหรือใกล้หมดอายุ |
 | GET | `/api/suggestions/ingredients/near-expiry?restaurantId=` | Manager, Employee | ดูวัตถุดิบใกล้หมดอายุทั้งหมด พร้อมเมนูแนะนำรวมไม่เกิน 3 เมนูที่ใช้วัตถุดิบใกล้หมดอายุก่อน (เรียก AI ครั้งเดียว) |
@@ -383,6 +385,7 @@ POST /api/ingredients/batch
   "category": "meat",
   "unit": "kg",
   "categoryUnitHint": "kg",
+  "storageLocation": "ตู้แช่แข็ง ชั้น 2",
   "expiryDate": "2026-08-12",
   "notifyDaysBefore": 2,
   "scannedBy": "user-id",
