@@ -16,8 +16,8 @@
 | GET | `/` | ✓ | ✓ | ✓ | redirect ไปหน้า Swagger UI |
 | POST | `/api/auth/register` | ✓ | ✓ | ✓ | สมัครสมาชิกใหม่ รองรับทั้ง manager และ employee |
 | POST | `/api/auth/login` | ✓ | ✓ | ✓ | เข้าสู่ระบบและรับ access token/refresh token |
-| POST | `/api/auth/refresh` | ✓ | ✓ | ✓ | ต่ออายุ access token ด้วย refresh token |
-| POST | `/api/auth/logout` | ✗ | ✓ | ✓ | ออกจากระบบฝั่ง client โดยให้ client ทิ้ง token ที่เก็บไว้ |
+| POST | `/api/auth/refresh` | ✓ | ✓ | ✓ | ต่ออายุด้วย refresh token ได้ access + refresh token ใหม่ (ตัวเก่าถูก revoke) token ใช้ไม่ได้ → `401` |
+| POST | `/api/auth/logout` | ✓ | ✓ | ✓ | body `{ "refreshToken": "..." }` revoke refresh token ที่ server ตอบ `204` เสมอ (ไม่ต้องใช้ access token เพื่อให้ logout ได้แม้ access token หมดอายุ) |
 | GET | `/api/auth/me` | ✗ | ✓ | ✓ | ดูข้อมูลผู้ใช้ที่ login อยู่ |
 
 ## 2. Users
@@ -79,7 +79,25 @@
 | GET | `/api/purchase-recommendations/runs?restaurantId=&limit=` | ✗ | ✓ | ✗ | ดูประวัติการ generate ย้อนหลัง สรุปรอบละ 1 รายการ เรียงใหม่ไปเก่า รวมรอบที่ล้มเหลว |
 | GET | `/api/purchase-recommendations/runs/{runId}` | ✗ | ✓ | ✗ | ดูรายละเอียดรอบใดรอบหนึ่ง พร้อมรายการทั้งหมดของรอบนั้น ต้องเป็นรอบของร้านตัวเอง |
 
-## 7. เอกสารระบบ
+## 7. Menu Suggestions
+
+| Method | Endpoint | Public | Manager | Employee | หน้าที่ |
+| --- | --- | --- | --- | --- | --- |
+| POST | `/api/suggestions/menu` | ✗ | ✓ | ✓ | ขอเมนูแนะนำจากวัตถุดิบที่เลือก ต้องเป็นคนในร้านเดียวกัน |
+| GET | `/api/suggestions/ingredients/near-expiry?restaurantId=` | ✗ | ✓ | ✓ | ดูวัตถุดิบใกล้หมดอายุทั้งหมด พร้อมเมนูแนะนำรวมไม่เกิน 3 เมนู |
+| GET | `/api/suggestions/menu/{ingredientName}?restaurantId=` | ✗ | ✓ | ✓ | ดูเมนูแนะนำจากวัตถุดิบ 1 รายการ |
+| POST | `/api/suggestions/menu-cost` | ✗ | ✓ | ✓ | ประเมินค่าใช้จ่ายของวัตถุดิบที่ต้องซื้อเพิ่ม จากราคาตลาดของกระทรวงพาณิชย์ |
+
+## 8. Notifications
+
+| Method | Endpoint | Public | Manager | Employee | หน้าที่ |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/notifications` | ✗ | ✓ | ✓ | รายการ notification ของผู้ใช้ปัจจุบัน |
+| GET | `/api/notifications/unread-count` | ✗ | ✓ | ✓ | จำนวนที่ยังไม่อ่าน `{ "count": n }` |
+| PATCH | `/api/notifications/{id}/read` | ✗ | ✓ | ✓ | อ่านแล้ว 1 รายการ (ต้องเป็นของตัวเอง ไม่ใช่ → `403`) |
+| PATCH | `/api/notifications/read-all` | ✗ | ✓ | ✓ | อ่านแล้วทุกรายการของตัวเอง ตอบ `204` |
+
+## 9. เอกสารระบบ
 
 | Method | Endpoint | Public | Manager | Employee | หน้าที่ |
 | --- | --- | --- | --- | --- | --- |
@@ -88,6 +106,8 @@
 | GET | `/v3/api-docs/**` | ✓ | ✓ | ✓ | OpenAPI schema |
 
 ## หมายเหตุสำคัญจากโค้ดจริง
+
+- Status code: ไม่มี/ผิด/หมดอายุ access token → `401`; login แล้วแต่ไม่มีสิทธิ์ (role ไม่ถึง หรือไม่ใช่ร้านของตัวเอง) → `403`; input ไม่ถูกต้อง → `400` (รายละเอียดใน `api.md` หัวข้อ 3.1.1)
 
 - หลาย endpoint ในหมวด `Ingredients`, `Restaurants` และ `Usage History` แม้ role จะผ่าน แต่ยังต้องเป็นผู้ใช้ที่อยู่ใน `restaurantId` เดียวกันด้วย
 - `GET /api/users` และ `GET /api/users/{id}` ตอนนี้เปิดให้ผู้ใช้ที่ login แล้วทุก role เรียกได้ เพราะไม่มีการเช็ก role เพิ่มใน service

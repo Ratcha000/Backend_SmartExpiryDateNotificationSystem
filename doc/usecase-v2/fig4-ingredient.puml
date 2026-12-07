@@ -1,0 +1,69 @@
+@startuml fig4-ingredient
+' ภาพที่ 4 Use Case Diagram : การจัดการวัตถุดิบและสต็อก
+' กรอบ rectangle = ขอบเขตของระบบ (แอปพลิเคชัน + เซิร์ฟเวอร์ + ฐานข้อมูล) / actor = สิ่งที่อยู่นอกระบบ
+left to right direction
+skinparam defaultFontName "SansSerif"
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam actorStyle stickman
+skinparam nodesep 25
+skinparam ranksep 60
+skinparam actor {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+}
+skinparam usecase {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+  ArrowColor #000000
+}
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+  FontStyle bold
+}
+
+actor "ผู้จัดการร้าน\n(Manager)" as MGR
+actor "พนักงานร้าน\n(Employee)" as EMP
+
+rectangle "ระบบแจ้งเตือนวันหมดอายุวัตถุดิบสำหรับร้านอาหาร" {
+  usecase "UC-08.1 เพิ่มวัตถุดิบรายชิ้น" as UC081
+  usecase "UC-08.2 เพิ่มวัตถุดิบแบบล็อต" as UC082
+  usecase "UC-09 สแกนวันหมดอายุจากฉลาก\nด้วย OCR" as UC09
+  usecase "UC-10 ดูรายการและรายละเอียดวัตถุดิบ" as UC10
+  usecase "UC-11 แก้ไข เปลี่ยนสถานะ\nหรือลบวัตถุดิบ" as UC11
+  usecase "UC-12 ตัดจ่าย เติมสต็อก\nหรือบันทึกว่าใช้หมด" as UC12
+  usecase "UC-13 ปรับจำนวนคงเหลือโดยตรง" as UC13
+  usecase "UC-14 บันทึกประวัติการใช้วัตถุดิบ" as UC14
+  usecase "UC-15.1 ดูวัตถุดิบใกล้หมดอายุ" as UC151
+  usecase "UC-15.2 ดูวัตถุดิบที่หมดอายุแล้ว" as UC152
+  usecase "UC-15.3 ดูวัตถุดิบที่สต็อกต่ำ" as UC153
+}
+
+MGR -- UC081
+MGR -- UC082
+MGR -- UC10
+MGR -- UC11
+MGR -- UC12
+MGR -- UC13
+MGR -- UC151
+MGR -- UC152
+MGR -- UC153
+EMP -- UC081
+EMP -- UC082
+EMP -- UC10
+EMP -- UC11
+EMP -- UC12
+EMP -- UC151
+EMP -- UC152
+EMP -- UC153
+
+UC081 <.. UC09 : <<extend>>
+UC082 <.. UC09 : <<extend>>
+UC081 ..> UC14 : <<include>>
+UC082 ..> UC14 : <<include>>
+UC11 ..> UC14 : <<include>>
+UC12 ..> UC14 : <<include>>
+UC13 ..> UC14 : <<include>>
+@enduml

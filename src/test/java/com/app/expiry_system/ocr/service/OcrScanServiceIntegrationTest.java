@@ -1,5 +1,6 @@
 package com.app.expiry_system.ocr.service;
 
+import com.app.expiry_system.common.exception.ForbiddenException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -172,7 +173,7 @@ class OcrScanServiceIntegrationTest {
         OcrScanRequest request = request("EXP 09/08/2026");
         request.setRestaurantId(otherRestaurant.getId());
 
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(ForbiddenException.class,
                 () -> ocrScanService.extractExpiryDate(request, employee));
     }
 

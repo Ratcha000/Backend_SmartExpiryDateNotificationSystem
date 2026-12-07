@@ -1,0 +1,48 @@
+@startuml usecase-4-purchase-menu
+!include _style.iuml
+left to right direction
+title แผนภาพยูสเคสส่วนที่ 3 : การวางแผนการสั่งซื้อและการแนะนำเมนู
+
+actor "ผู้จัดการร้าน\n(Manager)" as MGR
+actor "พนักงาน\n(Employee)" as EMP
+
+rectangle "ระบบแจ้งเตือนวันหมดอายุวัตถุดิบสำหรับร้านอาหาร" {
+
+  package "6. วางแผนการสั่งซื้อ" {
+    usecase "UC-20\nตั้งค่ารอบการสั่งซื้อของร้าน"  as UC20
+    usecase "UC-21\nสร้างคำแนะนำการสั่งซื้อ"       as UC21
+    usecase "UC-22\nดูคำแนะนำการสั่งซื้อล่าสุด"    as UC22
+    usecase "UC-23\nดูประวัติรอบการสร้างคำแนะนำ"   as UC23
+  }
+
+  package "7. แนะนำเมนูจากวัตถุดิบ" {
+    usecase "UC-24\nดูวัตถุดิบใกล้หมดอายุ\nสำหรับแนะนำเมนู" as UC24
+    usecase "UC-25\nขอคำแนะนำเมนูจากวัตถุดิบ"              as UC25
+  }
+
+  package "ยูสเคสอ้างอิงจากแผนภาพส่วนที่ 2" {
+    usecase "UC-19\nดูประวัติการใช้วัตถุดิบของร้าน" as UC19
+    usecase "UC-17\nดูรายการแจ้งเตือน"              as UC17
+  }
+}
+
+actor "ตัวจับเวลาของระบบ\n(Scheduler)"     as SCH
+actor "บริการ AI ภายนอก\n(KKU AI Service)" as AI
+
+MGR -- UC20
+MGR -- UC21
+MGR -- UC22
+MGR -- UC23
+MGR -- UC24
+MGR -- UC25
+
+EMP -- UC24
+EMP -- UC25
+
+UC21 -- SCH
+UC21 -- AI
+UC25 -- AI
+
+UC21 .up.> UC19 : <<include>>
+UC21 .down.> UC17 : <<include>>
+@enduml

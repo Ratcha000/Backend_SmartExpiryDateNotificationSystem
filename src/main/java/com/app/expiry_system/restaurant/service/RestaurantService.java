@@ -1,5 +1,6 @@
 package com.app.expiry_system.restaurant.service;
 
+import com.app.expiry_system.common.exception.ForbiddenException;
 import com.app.expiry_system.auth.entity.AppUser;
 import com.app.expiry_system.auth.entity.UserRole;
 import com.app.expiry_system.auth.repository.AppUserRepository;
@@ -26,7 +27,7 @@ public class RestaurantService {
     @Transactional
     public RestaurantResponse createRestaurant(RestaurantRequest request, AppUser manager) {
         if (manager.getRole() != UserRole.MANAGER) {
-            throw new IllegalArgumentException("Only Managers can create a restaurant");
+            throw new ForbiddenException("Only Managers can create a restaurant");
         }
 
         if (manager.getRestaurantId() != null && !manager.getRestaurantId().isBlank()) {
@@ -71,7 +72,7 @@ public class RestaurantService {
         Restaurant restaurant = findRestaurantById(id);
 
         if (!restaurant.getManagerId().equals(currentUser.getId())) {
-            throw new IllegalArgumentException("Only the manager can update the restaurant settings");
+            throw new ForbiddenException("Only the manager can update the restaurant settings");
         }
 
         restaurant.setName(request.getName().trim());
@@ -89,7 +90,7 @@ public class RestaurantService {
     @Transactional
     public RestaurantResponse joinRestaurant(JoinRestaurantRequest request, AppUser currentUser) {
         if (currentUser.getRole() != UserRole.EMPLOYEE) {
-            throw new IllegalArgumentException("Only Employees can join a restaurant with an invite code");
+            throw new ForbiddenException("Only Employees can join a restaurant with an invite code");
         }
         if (currentUser.getRestaurantId() != null && !currentUser.getRestaurantId().isBlank()) {
             throw new IllegalArgumentException("User already belongs to a restaurant");
@@ -109,7 +110,7 @@ public class RestaurantService {
         Restaurant restaurant = findRestaurantById(id);
 
         if (!restaurant.getManagerId().equals(currentUser.getId())) {
-            throw new IllegalArgumentException("Only the manager can regenerate the invite code");
+            throw new ForbiddenException("Only the manager can regenerate the invite code");
         }
 
         restaurant.setInviteCode(generateUniqueInviteCode());
@@ -131,7 +132,7 @@ public class RestaurantService {
     private void validateRestaurantAccess(Restaurant restaurant, AppUser currentUser) {
         String restaurantId = currentUser.getRestaurantId();
         if (restaurantId == null || restaurantId.isBlank() || !restaurant.getId().equals(restaurantId)) {
-            throw new IllegalArgumentException("Unauthorized to access this restaurant");
+            throw new ForbiddenException("Unauthorized to access this restaurant");
         }
     }
 

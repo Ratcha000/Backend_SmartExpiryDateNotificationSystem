@@ -1,0 +1,44 @@
+@startuml usecase-1-overview
+!include _style.iuml
+left to right direction
+title ภาพรวมยูสเคสของระบบแจ้งเตือนวันหมดอายุวัตถุดิบ
+
+actor "ผู้จัดการร้าน\n(Manager)" as MGR
+actor "พนักงาน\n(Employee)" as EMP
+
+rectangle "ระบบแจ้งเตือนวันหมดอายุวัตถุดิบสำหรับร้านอาหาร" {
+  usecase "จัดการบัญชีผู้ใช้\nและการเข้าสู่ระบบ"        as A
+  usecase "จัดการร้านอาหาร\nและสมาชิกในร้าน"           as B
+  usecase "จัดการข้อมูลวัตถุดิบ"                       as C
+  usecase "อ่านวันหมดอายุจากฉลาก\nด้วยเทคโนโลยี OCR"   as D
+  usecase "ติดตามวัตถุดิบใกล้หมดอายุ\nและรับการแจ้งเตือน" as E
+  usecase "บันทึกและดูประวัติ\nการใช้วัตถุดิบ"          as F
+  usecase "วางแผนและแนะนำ\nการสั่งซื้อ"                 as G
+  usecase "แนะนำเมนูจากวัตถุดิบ\nที่ใกล้หมดอายุ"        as H
+}
+
+actor "ตัวจับเวลาของระบบ\n(Scheduler)" as SCH
+actor "บริการ AI ภายนอก\n(KKU AI Service)" as AI
+
+MGR -- G
+MGR -- B
+MGR -- A
+MGR -- C
+MGR -- D
+MGR -- E
+MGR -- F
+MGR -- H
+
+EMP -- A
+EMP -- B
+EMP -- C
+EMP -- D
+EMP -- E
+EMP -- F
+EMP -- H
+
+G -- SCH
+G -- AI
+H -- AI
+
+@enduml

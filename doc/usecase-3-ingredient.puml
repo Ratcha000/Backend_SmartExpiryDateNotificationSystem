@@ -1,0 +1,54 @@
+@startuml usecase-3-ingredient
+!include _style.iuml
+left to right direction
+title แผนภาพยูสเคสส่วนที่ 2 : การจัดการวัตถุดิบ การแจ้งเตือน และประวัติการใช้
+
+actor "ผู้จัดการร้าน\n(Manager)" as MGR
+actor "พนักงาน\n(Employee)" as EMP
+
+rectangle "ระบบแจ้งเตือนวันหมดอายุวัตถุดิบสำหรับร้านอาหาร" {
+
+  package "3. จัดการข้อมูลวัตถุดิบ" {
+    usecase "UC-14\nปรับจำนวนคงเหลือโดยตรง"          as UC14
+    usecase "UC-09\nเพิ่มวัตถุดิบเข้าคลัง"           as UC09
+    usecase "UC-10\nอ่านวันหมดอายุจากฉลากด้วย OCR"  as UC10
+    usecase "UC-11\nดูรายการและรายละเอียดวัตถุดิบ"   as UC11
+    usecase "UC-12\nแก้ไขข้อมูลวัตถุดิบ"             as UC12
+    usecase "UC-13\nตัดจ่าย / เติมสต็อกวัตถุดิบ"     as UC13
+    usecase "UC-15\nเปลี่ยนสถานะ / ลบวัตถุดิบ"       as UC15
+  }
+
+  package "4. ติดตามและแจ้งเตือน" {
+    usecase "UC-16\nดูวัตถุดิบใกล้หมดอายุ หมดอายุ\nและสต็อกต่ำ"  as UC16
+    usecase "UC-17\nดูรายการแจ้งเตือน\nและทำเครื่องหมายอ่านแล้ว"  as UC17
+  }
+
+  package "5. ประวัติการใช้วัตถุดิบ" {
+    usecase "UC-19\nดูประวัติการใช้วัตถุดิบของร้าน"   as UC19
+    usecase "UC-18\nบันทึกประวัติการใช้วัตถุดิบ"      as UC18
+  }
+}
+
+MGR -- UC14
+MGR -- UC19
+MGR -- UC09
+MGR -- UC10
+MGR -- UC11
+MGR -- UC12
+MGR -- UC13
+MGR -- UC15
+MGR -- UC16
+MGR -- UC17
+
+EMP -- UC09
+EMP -- UC10
+EMP -- UC11
+EMP -- UC12
+EMP -- UC13
+EMP -- UC15
+EMP -- UC16
+EMP -- UC17
+
+UC10 .up.> UC09 : <<extend>>
+UC13 .down.> UC18 : <<include>>
+@enduml

@@ -1,5 +1,6 @@
 package com.app.expiry_system.purchase.service;
 
+import com.app.expiry_system.common.exception.ForbiddenException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -141,7 +142,7 @@ class PurchasePlanningServiceIntegrationTest {
 
     @Test
     void employeeCannotAccessPurchasePlanning() {
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(ForbiddenException.class,
                 () -> purchasePlanningService.getSetting(restaurant.getId(), employee));
     }
 
@@ -377,9 +378,9 @@ class PurchasePlanningServiceIntegrationTest {
         String runId = purchasePlanningService
                 .generateRecommendations(generateRequest(restaurant.getId()), manager).get(0).getRunId();
 
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(ForbiddenException.class,
                 () -> purchasePlanningService.getRuns(restaurant.getId(), null, employee));
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(ForbiddenException.class,
                 () -> purchasePlanningService.getRunDetail(runId, employee));
     }
 
@@ -405,7 +406,7 @@ class PurchasePlanningServiceIntegrationTest {
         otherManager = appUserRepository.save(otherManager);
 
         AppUser caller = otherManager;
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(ForbiddenException.class,
                 () -> purchasePlanningService.getRunDetail(runId, caller));
     }
 

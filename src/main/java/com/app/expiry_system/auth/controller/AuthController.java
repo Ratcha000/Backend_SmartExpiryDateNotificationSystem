@@ -57,15 +57,19 @@ public class AuthController {
     }
 
     @PostMapping("/refresh")
-    @Operation(summary = "Refresh access token using a refresh token")
+    @Operation(summary = "Refresh access token using a refresh token",
+            description = "Rotates tokens: returns a new access token AND a new refresh token; the old refresh token "
+                    + "is revoked. Returns 401 when the refresh token is invalid, expired or revoked.")
     public AuthResponse refresh(@Valid @RequestBody RefreshTokenRequest request) {
         return authService.refresh(request);
     }
 
     @PostMapping("/logout")
-    @Operation(summary = "Client-side logout. The client must discard stored tokens.")
-    @SecurityRequirement(name = "bearerAuth")
-    public ResponseEntity<Void> logout() {
+    @Operation(summary = "Logout: revoke the given refresh token",
+            description = "Public (authenticated by the refresh token in the body), so it works even after the "
+                    + "access token has expired. Always returns 204. The client must still discard stored tokens.")
+    public ResponseEntity<Void> logout(@Valid @RequestBody RefreshTokenRequest request) {
+        authService.logout(request);
         return ResponseEntity.noContent().build();
     }
 

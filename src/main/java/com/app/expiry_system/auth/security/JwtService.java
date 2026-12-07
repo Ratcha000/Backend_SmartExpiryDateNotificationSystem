@@ -10,6 +10,7 @@ import java.security.Key;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -19,6 +20,8 @@ public class JwtService {
     private static final String TOKEN_TYPE_CLAIM = "tokenType";
     private static final String ACCESS_TOKEN_TYPE = "access";
     private static final String REFRESH_TOKEN_TYPE = "refresh";
+    /** HS256 requires a key of at least 256 bits. */
+    private static final int MIN_SECRET_BYTES = 32;
 
     private final Key signingKey;
     private final long accessExpirationMinutes;
@@ -28,7 +31,17 @@ public class JwtService {
             @Value("${app.jwt.secret}") String secret,
             @Value("${app.jwt.access-expiration-minutes}") long accessExpirationMinutes,
             @Value("${app.jwt.refresh-expiration-days}") long refreshExpirationDays) {
-        this.signingKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+        if (secret == null || secret.isBlank()) {
+            throw new IllegalStateException(
+                    "JWT secret is not configured. Set the JWT_SECRET environment variable (at least "
+                            + MIN_SECRET_BYTES + " bytes).");
+        }
+        byte[] secretBytes = secret.getBytes(StandardCharsets.UTF_8);
+        if (secretBytes.length < MIN_SECRET_BYTES) {
+            throw new IllegalStateException(
+                    "JWT secret is too short: it must be at least " + MIN_SECRET_BYTES + " bytes.");
+        }
+        this.signingKey = Keys.hmacShaKeyFor(secretBytes);
         this.accessExpirationMinutes = accessExpirationMinutes;
         this.refreshExpirationDays = refreshExpirationDays;
     }
@@ -56,6 +69,7 @@ public class JwtService {
 
         return Jwts.builder()
                 .setSubject(user.getEmail())
+                .setId(UUID.randomUUID().toString())
                 .claim(TOKEN_TYPE_CLAIM, REFRESH_TOKEN_TYPE)
                 .setIssuedAt(Date.from(issuedAt))
                 .setExpiration(Date.from(expiresAt))
@@ -65,6 +79,10 @@ public class JwtService {
 
     public String extractUsername(String token) {
         return parseClaims(token).getSubject();
+    }
+
+    public Instant extractExpiration(String token) {
+        return parseClaims(token).getExpiration().toInstant();
     }
 
     public boolean isAccessTokenValid(String token) {

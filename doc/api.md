@@ -212,6 +212,7 @@
 Authentication
 - POST /api/auth/register
 - POST /api/auth/login
+- POST /api/auth/refresh
 - POST /api/auth/logout
 - GET /api/auth/me
 
@@ -254,6 +255,7 @@ Suggestions
 - POST /api/suggestions/menu
 - GET /api/suggestions/ingredients/near-expiry?restaurantId=
 - GET /api/suggestions/menu/{ingredientName}?restaurantId=
+- POST /api/suggestions/menu-cost
 
 Purchase Planning
 - GET /api/purchase-settings/{restaurantId}
@@ -265,8 +267,10 @@ Purchase Planning
 
 Notifications
 - GET /api/notifications
+- GET /api/notifications/unread-count
 - POST /api/notifications/test
 - PATCH /api/notifications/{id}/read
+- PATCH /api/notifications/read-all
 
 OCR / Scan Support
 - POST /api/ocr/scan
@@ -284,7 +288,8 @@ OCR / Scan Support
 | --- | --- | --- | --- |
 | POST | `/api/auth/register` | Public | สมัครสมาชิกใหม่และกำหนดบทบาทเริ่มต้นของผู้ใช้ |
 | POST | `/api/auth/login` | Public | ล็อกอินเพื่อรับ access token และข้อมูลผู้ใช้ |
-| POST | `/api/auth/logout` | Manager, Employee | ออกจากระบบโดยให้ client ล้าง token ที่เก็บไว้ |
+| POST | `/api/auth/refresh` | Public | ส่ง `{ "refreshToken": "..." }` เพื่อรับ access token **และ refresh token ใหม่** (rotation: ตัวเก่าถูก revoke ทันที) ถ้า refresh token ไม่ถูกต้อง/หมดอายุ/ถูก revoke ตอบ `401` |
+| POST | `/api/auth/logout` | Public (ยืนยันด้วย refresh token ใน body) | ส่ง `{ "refreshToken": "..." }` เพื่อ revoke refresh token นั้นที่ฝั่ง server ตอบ `204` เสมอ (เรียกซ้ำได้) จากนั้น client ต้องล้าง token ที่เก็บไว้ |
 | GET | `/api/auth/me` | Manager, Employee | ดึงข้อมูลผู้ใช้ที่ล็อกอินอยู่ในปัจจุบัน |
 | GET | `/api/users/me` | Manager, Employee | ดูโปรไฟล์ของผู้ใช้ปัจจุบัน |
 | GET | `/api/users/{id}` | Manager, Employee | ดูรายละเอียดผู้ใช้ตามรหัสผู้ใช้ |
@@ -314,8 +319,9 @@ OCR / Scan Support
 | GET | `/api/usage-history?restaurantId=&ingredientId=&actionType=` | Manager | ดูประวัติการใช้งานของร้านโดยกรองตามวัตถุดิบหรือประเภทเหตุการณ์ได้ |
 | GET | `/api/usage-history/{id}` | Manager | ดูรายละเอียดประวัติการใช้งานแต่ละรายการ |
 | POST | `/api/suggestions/menu` | Manager, Employee | ขอเมนูแนะนำจากวัตถุดิบที่มีหรือใกล้หมดอายุ |
-| GET | `/api/suggestions/ingredients/near-expiry?restaurantId=` | Manager, Employee | ดูกลุ่มวัตถุดิบใกล้หมดอายุเพื่อใช้เป็นต้นทางของคำแนะนำ |
+| GET | `/api/suggestions/ingredients/near-expiry?restaurantId=` | Manager, Employee | ดูวัตถุดิบใกล้หมดอายุทั้งหมด พร้อมเมนูแนะนำรวมไม่เกิน 3 เมนูที่ใช้วัตถุดิบใกล้หมดอายุก่อน (เรียก AI ครั้งเดียว) |
 | GET | `/api/suggestions/menu/{ingredientName}?restaurantId=` | Manager, Employee | ดูเมนูแนะนำที่สัมพันธ์กับวัตถุดิบที่ระบุ โดยใช้ stock ของร้านเพื่อแยกของที่มีและของที่ขาด |
+| POST | `/api/suggestions/menu-cost` | Manager, Employee | ประเมินค่าใช้จ่ายของวัตถุดิบที่ต้องซื้อเพิ่ม (`missingIngredients`) ของเมนูที่เลือก จากราคาตลาดของกระทรวงพาณิชย์ |
 | GET | `/api/purchase-settings/{restaurantId}` | Manager | ดูค่ารอบการซื้อวัตถุดิบของร้าน เช่น buy cycle days |
 | PUT | `/api/purchase-settings/{restaurantId}` | Manager | ตั้งค่าหรือแก้ไขรอบการซื้อวัตถุดิบของร้าน |
 | GET | `/api/purchase-recommendations?restaurantId=` | Manager | ดูรายการ recommendation ของรอบล่าสุดที่สำเร็จ |
@@ -324,10 +330,43 @@ OCR / Scan Support
 | POST | `/api/purchase-recommendations/generate` | Manager | สั่งให้ระบบคำนวณ recommendation ใหม่จาก stock และ usage history ล่าสุด |
 | GET | `/api/notifications` | Manager, Employee | ดูรายการการแจ้งเตือนของผู้ใช้หรือของร้าน |
 | POST | `/api/notifications/test` | Manager | ทดสอบการสร้างหรือส่ง notification |
-| PATCH | `/api/notifications/{id}/read` | Manager, Employee | ทำเครื่องหมายว่าอ่าน notification แล้ว |
+| PATCH | `/api/notifications/{id}/read` | Manager, Employee | ทำเครื่องหมายว่าอ่าน notification แล้ว (ของคนอื่น → `403`) |
+| GET | `/api/notifications/unread-count` | Manager, Employee | จำนวน notification ที่ยังไม่อ่านของผู้ใช้ปัจจุบัน ตอบ `{ "count": n }` (ใช้กับ badge กระดิ่ง) |
+| PATCH | `/api/notifications/read-all` | Manager, Employee | ทำเครื่องหมายว่าอ่านแล้วทุกรายการของผู้ใช้ปัจจุบัน ตอบ `204` |
 | POST | `/api/ocr/scan` | Manager, Employee | สแกนข้อมูลวันหมดอายุจากกล้องหรือแหล่งข้อมูลสด |
 | POST | `/api/ocr/scan-image` | Manager, Employee | อัปโหลดรูปภาพเพื่อให้ระบบ OCR อ่านข้อมูล |
 | POST | `/api/ocr/extract-expiry-date` | Manager, Employee | แยกและตีความวันหมดอายุจากข้อความหรือผล OCR |
+
+### 3.1.1) HTTP Status Codes และรูปแบบ Error
+
+ทุก error ตอบเป็น JSON รูปแบบเดียวกัน (ทั้งจาก controller และจาก security filter):
+
+```json
+{
+  "timestamp": "2026-12-07T03:00:00Z",
+  "status": 401,
+  "error": "Unauthorized",
+  "message": "Invalid or expired access token"
+}
+```
+
+| Status | ความหมาย | สิ่งที่ client ควรทำ |
+| --- | --- | --- |
+| `400` | input ไม่ถูกต้อง (validation, ข้อมูลไม่ครบ, สถานะไม่อนุญาต เช่น "User is not assigned to any restaurant") | แสดงข้อความให้ผู้ใช้แก้ไข |
+| `401` | ไม่มี access token / token ผิดรูปแบบ / token หมดอายุ / ผู้ใช้ของ token ไม่มีแล้ว | เรียก `POST /api/auth/refresh` 1 ครั้งแล้วยิง request เดิมซ้ำ |
+| `401` จาก `/api/auth/refresh` | refresh token ไม่ถูกต้อง หมดอายุ หรือถูก revoke แล้ว | ล้าง token แล้วพาผู้ใช้กลับหน้า Login |
+| `403` | login แล้วแต่ไม่มีสิทธิ์ (เช่น "Only the manager can ...", "Unauthorized to access this restaurant") | แสดงข้อความ "ไม่มีสิทธิ์" **ห้าม** ถือเป็น session หมดอายุ |
+| `500` | ข้อผิดพลาดภายใน server | แสดงข้อความทั่วไป |
+
+ข้อความ `message` ของ `401`:
+- ไม่มี header `Authorization` → `"Authentication required"`
+- มี Bearer token แต่ใช้ไม่ได้ (ผิดรูปแบบ / หมดอายุ / เป็น refresh token) → `"Invalid or expired access token"`
+
+Refresh token rotation:
+- ทุกครั้งที่เรียก `/api/auth/refresh` สำเร็จ จะได้ refresh token ใหม่ client ต้องบันทึกตัวใหม่ทับตัวเดิม
+- ถ้านำ refresh token ที่ถูก revoke ไปแล้วมาใช้ซ้ำ (เช่น token หลุด) server จะ revoke refresh token ทั้งหมดของผู้ใช้นั้น และตอบ `401`
+- client ควรให้มีการเรียก refresh ได้ทีละครั้ง (request อื่นที่ได้ `401` พร้อมกันให้รอผล refresh ครั้งเดียวกัน) ไม่เช่นนั้น request ที่สองจะใช้ token ที่เพิ่งถูก revoke และทำให้ผู้ใช้ถูก logout
+- refresh token มีอายุ 7 วัน (`JWT_REFRESH_EXPIRATION_DAYS`), access token 15 นาที (`JWT_ACCESS_EXPIRATION_MINUTES`)
 
 ### 3.2) Ingredient Batch Lot Request Example
 
@@ -411,6 +450,19 @@ GET /api/suggestions/menu/Chicken%20Breast?restaurantId=restaurant-id
 GET /api/suggestions/ingredients/near-expiry?restaurantId=restaurant-id
 ```
 
+ระบบส่งวัตถุดิบใกล้หมดอายุ**ทั้งหมด**พร้อมสต็อกในครัวไปให้ AI **ครั้งเดียว** แล้วให้ AI เลือกวัตถุดิบใกล้หมดอายุมารวมกันทำเมนู โดยใช้ตัวที่ใกล้หมดอายุที่สุดก่อน ผลลัพธ์รวมได้ **ไม่เกิน 3 เมนู** ถ้าไม่มีวัตถุดิบใกล้หมดอายุ ระบบจะคืน `menus: []` โดยไม่เรียก AI
+
+```json
+{
+  "restaurantId": "restaurant-id",
+  "nearExpiryIngredients": [
+    { "ingredientId": "ing-1", "ingredientName": "หมูสับ", "category": "meat",
+      "quantity": 5.0, "unit": "kg", "expiryDate": "2026-10-19", "daysLeft": 1 }
+  ],
+  "menus": [ { "menuName": "...", "priority": "HIGH", "reason": "...", "...": "..." } ]
+}
+```
+
 ผลลัพธ์ของเมนูแนะนำจะมีข้อมูลหลัก:
 
 - menuName
@@ -422,6 +474,101 @@ GET /api/suggestions/ingredients/near-expiry?restaurantId=restaurant-id
 - priority
 - reason
 
+### 3.4) Menu Cost Estimate (ต้นทุนวัตถุดิบที่ต้องซื้อเพิ่ม)
+
+หลังจาก AI แนะนำเมนู แอปส่ง `missingIngredients` ของเมนูที่ผู้ใช้เลือกมาเพื่อดูว่าต้องจ่ายเงินประมาณเท่าไหร่
+
+แหล่งข้อมูล (กรมการค้าภายใน กระทรวงพาณิชย์ ฟรี ไม่ต้องใช้ key ใช้ราคา**ขายปลีก**):
+
+- **รายการสินค้า** (ชื่อ → รหัส): ไฟล์ `src/main/resources/market/moc-products.tsv` แปลงมาจาก `doc/ข้อมูลสินค้าเกษตร.xlsx` (ดาวน์โหลดจาก [MOC Open Data](https://data.moc.go.th/OpenData/GISProducts)) — ไม่ต้องเรียก API จึงไม่พังเวลา API ล่ม ถ้ากระทรวงเพิ่มสินค้าใหม่ให้ดาวน์โหลด Excel ใหม่แล้วแปลงทับ
+- **ราคารายวัน**: `GET https://dataapi.moc.go.th/gis-product-prices?product_id=&from_date=&to_date=` (เอกสารทางการเขียน `gis-product-price` แต่ path นั้นได้ 404)
+
+```env
+MARKET_PRICE_BASE_URL=https://dataapi.moc.go.th   # ไม่ต้องตั้งก็ได้ มีค่า default
+```
+
+```http
+POST /api/suggestions/menu-cost
+```
+
+```json
+{
+  "restaurantId": "restaurant-id",
+  "menuName": "ผัดกะเพราไก่",
+  "missingIngredients": ["อกไก่", "ไข่ไก่", "น้ำปลา"]
+}
+```
+
+ผลลัพธ์:
+
+```json
+{
+  "restaurantId": "restaurant-id",
+  "menuName": "ผัดกะเพราไก่",
+  "items": [
+    { "ingredientName": "อกไก่", "status": "PRICED", "productId": "P11012",
+      "productName": "ไก่สดชำแหละ เนื้ออก (เนื้อล้วน)", "quantity": 1, "unit": "กก.",
+      "priceMin": 85.00, "priceMax": 90.00, "estimatedCost": 87.50,
+      "priceDate": "2026-10-08", "priceSource": "LIVE" },
+    { "ingredientName": "ไข่ไก่", "status": "PRICED", "productId": "P11025",
+      "productName": "ไข่ไก่ เบอร์ 0", "quantity": 10, "unit": "ฟอง",
+      "priceMin": 51.00, "priceMax": 53.00, "estimatedCost": 52.00,
+      "priceDate": "2026-10-07", "priceSource": "LAST_KNOWN" },
+    { "ingredientName": "น้ำปลา", "status": "NOT_IN_CATALOG" }
+  ],
+  "totalMin": 136.00,
+  "totalMax": 143.00,
+  "totalEstimated": 139.50,
+  "pricedCount": 2,
+  "unpricedIngredients": ["น้ำปลา"],
+  "source": "กรมการค้าภายใน กระทรวงพาณิชย์ (ราคาขายปลีก)"
+}
+```
+
+`status` ของแต่ละรายการ:
+
+| status | ความหมาย | ควรลองใหม่ไหม |
+|---|---|---|
+| `PRICED` | มีราคา — ดู `priceSource`: `LIVE` = ราคาที่ดึงได้ล่าสุดวันนี้, `LAST_KNOWN` = API กระทรวงล่ม ใช้ราคาล่าสุดที่เคยเก็บไว้ (ดูวันที่ที่ `priceDate`) | - |
+| `NOT_IN_CATALOG` | กระทรวงไม่มีสินค้านี้ เช่น น้ำปลา กะเพรา | ไม่ช่วย |
+| `MATCH_FAILED` | ยังจับคู่ชื่อกับสินค้าไม่ได้เพราะ AI ไม่พร้อม | ลองใหม่ภายหลัง |
+| `PRICE_UNAVAILABLE` | รู้ว่าเป็นสินค้าตัวไหน แต่ API ราคาล่มและยังไม่เคยเก็บราคาไว้ | ลองใหม่ภายหลัง |
+
+รายการที่ไม่ใช่ `PRICED` จะอยู่ใน `unpricedIngredients` และไม่นับในยอดรวม — request ไม่ error
+
+หลักการทำงาน:
+
+- **ปริมาณ** = ปริมาณซื้อขั้นต่ำ 1 หน่วยตามหน่วยราคาของกระทรวง (1 กก., 1 ขีด, 1 ขวด) ยกเว้นไข่คิด 10 ฟอง
+- **ราคา** = ราคาล่าสุดภายใน 7 วัน `estimatedCost = (priceMin + priceMax) / 2` × ปริมาณ, cache ในหน่วยความจำวันละครั้งต่อสินค้า และเก็บราคาล่าสุดลงตาราง `market_price_snapshot` ไว้ใช้ตอน API ล่ม
+- ถ้า API ราคาล่มระหว่าง request จะเลิกเรียกสำหรับรายการที่เหลือทันที (รอ timeout 5 วินาทีแค่ครั้งเดียว)
+- **การจับคู่ชื่อ → รหัสสินค้า** เก็บไว้ในตาราง `ingredient_price_mapping` (ใช้ร่วมทุกร้าน)
+  - ชื่อที่เคยจับคู่แล้ว → ใช้รหัสเดิมทันที ไม่เรียก AI
+  - ชื่อใหม่ → ค้นจากไฟล์รายการสินค้าแบบข้อความก่อน (เช่น "ไข่ไก่" → "ไข่ไก่ เบอร์ 0") ที่เหลือให้ AI เลือก (เช่น "อกไก่" → "ไก่สดชำแหละ เนื้ออก") แล้วบันทึกผล
+  - productId ที่ AI ตอบต้องมีอยู่ในรายการจริง ไม่งั้นไม่ใช้และไม่บันทึก
+
+ตารางสำหรับ production (`ddl-auto: validate`) ต้องสร้างเองบน Supabase:
+
+```sql
+create table ingredient_price_mapping (
+    id varchar(36) primary key,
+    ingredient_name varchar(120) not null unique,
+    product_id varchar(20),
+    product_name varchar(255),
+    match_source varchar(20) not null,
+    created_at timestamp with time zone not null
+);
+
+create table market_price_snapshot (
+    product_id varchar(20) primary key,
+    product_name varchar(255),
+    unit varchar(30),
+    price_min numeric(19, 2) not null,
+    price_max numeric(19, 2) not null,
+    price_date date not null,
+    fetched_at timestamp with time zone not null
+);
+```
+
 ### 4) Backend Workflow
 
 #### Register / Login Flow
@@ -429,7 +576,9 @@ GET /api/suggestions/ingredients/near-expiry?restaurantId=restaurant-id
 2. Backend ตรวจ role และ restaurant affiliation
 3. ถ้าเป็น manager ให้สร้าง restaurant ได้
 4. ถ้าเป็น employee ให้เข้าร้านผ่าน invite code
-5. Login สำเร็จแล้วส่ง JWT token และข้อมูล role กลับไป
+5. Login สำเร็จแล้วส่ง access token + refresh token และข้อมูล role กลับไป (hash ของ refresh token ถูกเก็บในตาราง `refresh_tokens`)
+6. เมื่อ access token หมดอายุ (`401`) client เรียก `/api/auth/refresh` เพื่อรับ token คู่ใหม่ (refresh token ตัวเก่าถูก revoke)
+7. Logout: client ส่ง refresh token ไปที่ `/api/auth/logout` เพื่อ revoke แล้วล้าง token ในเครื่อง
 
 #### Ingredient Add Flow
 1. Frontend ส่งข้อมูลวัตถุดิบ

@@ -1,0 +1,40 @@
+@startuml fig5-history-notification
+' ภาพที่ 5 Use Case Diagram : การติดตามประวัติและการแจ้งเตือน
+' กรอบ rectangle = ขอบเขตของระบบ (แอปพลิเคชัน + เซิร์ฟเวอร์ + ฐานข้อมูล) / actor = สิ่งที่อยู่นอกระบบ
+left to right direction
+skinparam defaultFontName "SansSerif"
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam actorStyle stickman
+skinparam nodesep 25
+skinparam ranksep 60
+skinparam actor {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+}
+skinparam usecase {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+  ArrowColor #000000
+}
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+  FontStyle bold
+}
+
+actor "ผู้จัดการร้าน\n(Manager)" as MGR
+
+rectangle "ระบบแจ้งเตือนวันหมดอายุวัตถุดิบสำหรับร้านอาหาร" {
+  usecase "UC-16.1 ดูรายการประวัติการใช้วัตถุดิบ" as UC161
+  usecase "UC-16.2 ดูรายละเอียดประวัติการใช้วัตถุดิบ" as UC162
+  usecase "UC-22.1 ดูรายการแจ้งเตือน" as UC221
+  usecase "UC-22.2 ทำเครื่องหมายว่าอ่านแล้ว" as UC222
+}
+
+MGR -- UC161
+MGR -- UC162
+MGR -- UC221
+MGR -- UC222
+@enduml

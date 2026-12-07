@@ -1,5 +1,6 @@
 package com.app.expiry_system.ingredient.service;
 
+import com.app.expiry_system.common.exception.ForbiddenException;
 import com.app.expiry_system.auth.entity.AppUser;
 import com.app.expiry_system.auth.entity.UserRole;
 import com.app.expiry_system.ingredient.dto.IngredientBatchItemRequest;
@@ -161,7 +162,7 @@ public class IngredientService {
     public IngredientResponse adjustQuantity(String id, QuantityAdjustmentRequest request, AppUser currentUser) {
         Ingredient ingredient = findAccessibleIngredient(id, currentUser);
         if (currentUser.getRole() != UserRole.MANAGER) {
-            throw new IllegalArgumentException("Only Managers can adjust ingredient quantity directly");
+            throw new ForbiddenException("Only Managers can adjust ingredient quantity directly");
         }
 
         BigDecimal before = ingredient.getQuantity();
@@ -312,7 +313,7 @@ public class IngredientService {
             throw new IllegalArgumentException("User is not assigned to any restaurant");
         }
         if (!restaurantId.equals(currentUser.getRestaurantId())) {
-            throw new IllegalArgumentException("Unauthorized to access this restaurant");
+            throw new ForbiddenException("Unauthorized to access this restaurant");
         }
         if (!restaurantRepository.existsById(restaurantId)) {
             throw new IllegalArgumentException("Restaurant not found");

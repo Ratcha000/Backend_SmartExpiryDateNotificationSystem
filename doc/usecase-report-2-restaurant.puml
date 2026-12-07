@@ -1,0 +1,52 @@
+@startuml usecase-report-2-restaurant
+' Use Case Diagram : การจัดการร้านและสมาชิก
+' อ้างอิง RestaurantController, RestaurantService, UserService.updateUser
+left to right direction
+skinparam defaultFontName "SansSerif"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam actor {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+}
+skinparam usecase {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+  ArrowColor #000000
+}
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+}
+
+actor "ผู้ใช้งานระบบ\n(User)" as USER
+actor "ผู้จัดการร้าน\n(Manager)" as MGR
+actor "พนักงานร้าน\n(Employee)" as EMP
+
+USER <|-- MGR
+USER <|-- EMP
+
+rectangle "การจัดการร้านและสมาชิก" {
+  usecase "UC-04.1 สร้างร้านอาหาร" as UC041
+  usecase "UC-04.2 แก้ไขข้อมูลร้านอาหาร" as UC042
+  usecase "UC-05 ออกรหัสเชิญเข้าร่วมร้าน" as UC05
+  usecase "UC-07.3 แก้ไขข้อมูลสมาชิกในร้าน" as UC073
+  usecase "UC-07.1 ดูข้อมูลร้านอาหาร" as UC071
+  usecase "UC-07.2 ดูรายชื่อสมาชิกในร้าน" as UC072
+  usecase "UC-06 เข้าร่วมร้านด้วยรหัสเชิญ" as UC06
+  usecase "UC-06.1 ตรวจสอบข้อมูลร้าน\nจากรหัสเชิญ" as UC061
+}
+
+MGR -- UC041
+MGR -- UC042
+MGR -- UC05
+MGR -- UC073
+
+USER -- UC071
+USER -- UC072
+
+EMP -- UC06
+
+UC041 ..> UC05 : <<include>>
+UC06 <.. UC061 : <<extend>>
+@enduml

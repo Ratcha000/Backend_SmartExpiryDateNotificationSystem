@@ -1,5 +1,6 @@
 package com.app.expiry_system.usage.service;
 
+import com.app.expiry_system.common.exception.ForbiddenException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -102,7 +103,7 @@ class UsageHistoryServiceIntegrationTest {
 
     @Test
     void employeeCannotReadHistoryReports() {
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(ForbiddenException.class,
                 () -> usageHistoryService.getHistories(restaurant.getId(), null, null, employee));
     }
 }

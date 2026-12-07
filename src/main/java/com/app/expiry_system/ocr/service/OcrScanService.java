@@ -1,5 +1,6 @@
 package com.app.expiry_system.ocr.service;
 
+import com.app.expiry_system.common.exception.ForbiddenException;
 import com.app.expiry_system.auth.entity.AppUser;
 import com.app.expiry_system.ocr.dto.OcrScanRequest;
 import com.app.expiry_system.ocr.dto.OcrScanResponse;
@@ -279,7 +280,7 @@ public class OcrScanService {
             throw new IllegalArgumentException("User is not assigned to any restaurant");
         }
         if (!restaurantId.equals(currentUser.getRestaurantId())) {
-            throw new IllegalArgumentException("Unauthorized to access this restaurant");
+            throw new ForbiddenException("Unauthorized to access this restaurant");
         }
         if (!restaurantRepository.existsById(restaurantId)) {
             throw new IllegalArgumentException("Restaurant not found");

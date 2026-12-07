@@ -1,0 +1,39 @@
+@startuml architecture-1-container
+' ============================================================
+'  Smart Expiry Date Notification System
+'  C4 Model — Level 2: Container Diagram (สถาปัตยกรรมภาพรวม)
+'  อ้างอิงโค้ดจริง: pom.xml, application*.yml, Dockerfile,
+'  auth/config/SecurityConfig.java, suggestion/service/*Client.java
+' ============================================================
+!include <C4/C4_Container>
+
+skinparam defaultFontName "Tahoma"
+LAYOUT_LEFT_RIGHT()
+
+AddElementTag("planned", $bgColor="#F2F2F2", $fontColor="#555555", $borderColor="#888888", $borderStyle=DashedLine(), $legendText="ยังไม่พัฒนา (Phase 2)")
+AddRelTag("planned", $textColor="#777777", $lineColor="#999999", $lineStyle=DashedLine(), $legendText="การเชื่อมต่อใน Phase 2")
+
+title Smart Expiry Date Notification System — สถาปัตยกรรมภาพรวม (C4 Container)
+
+Person(manager, "ผู้จัดการร้าน", "Role: MANAGER\nสร้างร้าน, ออก invite code,\nดูรายงาน, ตั้งค่าแผนซื้อของ")
+Person(employee, "พนักงาน", "Role: EMPLOYEE\nเข้าร่วมร้านด้วย invite code,\nสแกนฉลาก, เบิกใช้/เติมสต็อก")
+
+System_Boundary(sys, "Smart Expiry Date Notification System") {
+    Container(mobile, "Mobile Application", "React Native + ML Kit Text Recognition", "ถ่ายรูปฉลาก → OCR บนเครื่องอ่านเป็นข้อความ\nจัดการสต็อก, ดูแจ้งเตือน, ขอคำแนะนำจาก AI\nเก็บ token ใน Secure Store", $tags="planned")
+
+    Container(api, "Backend API", "Java 21, Spring Boot 4.1, Spring Security, Docker", "REST API 49 endpoints (9 controllers)\n• ยืนยันตัวตนด้วย JWT (stateless)\n• Regex สกัดวันหมดอายุจากข้อความ OCR\n• จัดการร้าน / สต็อก / ประวัติ / แจ้งเตือน\n• Scheduler 2 ตัว (Asia/Bangkok)\n• Swagger UI: /swagger-ui.html")
+
+    ContainerDb(db, "Database", "PostgreSQL (Supabase)\nH2 in-memory สำหรับ dev", "ผู้ใช้, ร้าน, วัตถุดิบ (lot),\nประวัติการใช้, แจ้งเตือน,\nแผนซื้อ + ประวัติการรัน,\nราคาตลาด (snapshot cache)")
+}
+
+System_Ext(kkuai, "KKU Gen AI", "LLM แบบ OpenAI-compatible\ngen.ai.kku.ac.th/api/v1\n(model: gemini-3.5-flash-lite)")
+System_Ext(moc, "MOC Data API", "API ราคาสินค้า กระทรวงพาณิชย์\ndataapi.moc.go.th")
+
+
+Rel(mobile, api, "เรียก API (ส่งข้อความ OCR, ไม่ส่งรูป)\nและดึงรายการแจ้งเตือน", "HTTPS / JSON\nAuthorization: Bearer JWT", $tags="planned")
+Rel(api, db, "อ่าน / เขียนข้อมูล", "JDBC (JPA / Hibernate)\nHikariCP, SSL")
+Rel(api, kkuai, "แนะนำเมนู, วางแผนซื้อ,\nจับคู่วัตถุดิบกับสินค้า", "HTTPS POST /chat/completions\n(ตอบกลับเป็น JSON)")
+Rel(api, moc, "ดึงราคาขายปลีก\n(07:00, 13:00 และตอนเริ่มระบบ)", "HTTPS GET /gis-product-prices")
+
+SHOW_LEGEND()
+@enduml

@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
+import java.util.Map;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,6 +33,20 @@ public class NotificationController {
     public ResponseEntity<List<NotificationResponse>> getNotifications(
             @AuthenticationPrincipal AppUserPrincipal principal) {
         return ResponseEntity.ok(notificationService.getNotifications(principal.getUser()));
+    }
+
+    @GetMapping("/unread-count")
+    @Operation(summary = "Count unread notifications of the current user (for the bell badge)",
+            description = "Roles: Manager, Employee")
+    public ResponseEntity<Map<String, Long>> getUnreadCount(@AuthenticationPrincipal AppUserPrincipal principal) {
+        return ResponseEntity.ok(Map.of("count", notificationService.countUnread(principal.getUser())));
+    }
+
+    @PatchMapping("/read-all")
+    @Operation(summary = "Mark all notifications of the current user as read", description = "Roles: Manager, Employee")
+    public ResponseEntity<Void> markAllRead(@AuthenticationPrincipal AppUserPrincipal principal) {
+        notificationService.markAllRead(principal.getUser());
+        return ResponseEntity.noContent().build();
     }
 
     @PatchMapping("/{id}/read")

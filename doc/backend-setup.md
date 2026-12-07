@@ -34,6 +34,11 @@ expiry-system/.env
 
 ถ้าใช้ `.env` เดิมจากคนส่งโปรเจกต์ ก็ไม่ต้องแก้อะไร
 
+> **สำคัญ (production):** ต้องตั้ง `JWT_SECRET` (ยาวอย่างน้อย 32 ตัวอักษร) เสมอ
+> ระบบไม่มีค่า default ให้แล้ว ยกเว้น profile `dev` ถ้าไม่ได้ตั้ง แอปจะหยุดทำงานตอน start
+> และก่อน deploy เวอร์ชันที่มีตาราง `refresh_tokens` ครั้งแรก ให้รัน `doc/sql/refresh_tokens.sql` บน Supabase
+> (profile `prod` ใช้ `ddl-auto: validate` จึงไม่สร้างตารางให้เอง)
+
 ## 4. คำสั่งรัน backend
 
 เปิด Terminal ในโฟลเดอร์ `expiry-system` แล้วรัน:

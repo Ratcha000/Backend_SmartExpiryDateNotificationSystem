@@ -29,6 +29,11 @@ spring:
   sql:
     init:
       mode: never
+  task:
+    scheduling:
+      pool:
+        # the market price refresh runs for minutes; keep it from blocking the per-minute purchase scheduler
+        size: ${SCHEDULING_POOL_SIZE:2}
 
 server:
   port: ${PORT:${SERVER_PORT:8080}}
@@ -37,7 +42,9 @@ app:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}
   jwt:
-    secret: ${JWT_SECRET:${SUPABASE_JWT_SECRET:Q29uZmlndXJlZC1kZWZhdWx0LXNlY3JldC1mb3ItZGV2ZWxvcG1lbnQtMTIzNDU2Nzg5MA==}}
+    # No default on purpose: the app refuses to start without JWT_SECRET (>= 32 bytes).
+    # A development-only fallback lives in application-dev.yml.
+    secret: ${JWT_SECRET:${SUPABASE_JWT_SECRET:}}
     access-expiration-minutes: ${JWT_ACCESS_EXPIRATION_MINUTES:15}
     refresh-expiration-days: ${JWT_REFRESH_EXPIRATION_DAYS:7}
   purchase:
@@ -48,6 +55,12 @@ app:
       base-url: ${KKU_AI_BASE_URL:https://gen.ai.kku.ac.th/api/v1}
       api-key: ${KKU_AI_API_KEY:}
       model: ${KKU_AI_MODEL:gemini-3.5-flash-lite}
+  market-price:
+    base-url: ${MARKET_PRICE_BASE_URL:https://dataapi.moc.go.th}
+    timeout: ${MARKET_PRICE_TIMEOUT:60s}
+    refresh-cron: ${MARKET_PRICE_REFRESH_CRON:0 0 7,13 * * *}
+    refresh-on-startup: ${MARKET_PRICE_REFRESH_ON_STARTUP:true}
+    retry-in-background: ${MARKET_PRICE_RETRY_IN_BACKGROUND:true}
 
 springdoc:
   swagger-ui:

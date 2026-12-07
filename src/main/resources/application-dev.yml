@@ -14,3 +14,8 @@ spring:
   sql:
     init:
       mode: never
+
+app:
+  jwt:
+    # Development-only fallback. Never used by the prod profile.
+    secret: ${JWT_SECRET:${SUPABASE_JWT_SECRET:Q29uZmlndXJlZC1kZWZhdWx0LXNlY3JldC1mb3ItZGV2ZWxvcG1lbnQtMTIzNDU2Nzg5MA==}}

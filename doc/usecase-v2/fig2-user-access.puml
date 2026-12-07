@@ -1,0 +1,51 @@
+@startuml fig2-user-access
+' ภาพที่ 2 Use Case Diagram : การจัดการผู้ใช้และการเข้าถึง
+' กรอบ rectangle = ขอบเขตของระบบ (แอปพลิเคชัน + เซิร์ฟเวอร์ + ฐานข้อมูล) / actor = สิ่งที่อยู่นอกระบบ
+left to right direction
+skinparam defaultFontName "SansSerif"
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam actorStyle stickman
+skinparam nodesep 25
+skinparam ranksep 60
+skinparam actor {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+}
+skinparam usecase {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+  ArrowColor #000000
+}
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+  FontStyle bold
+}
+
+actor "ผู้จัดการร้าน\n(Manager)" as MGR
+actor "พนักงานร้าน\n(Employee)" as EMP
+
+rectangle "ระบบแจ้งเตือนวันหมดอายุวัตถุดิบสำหรับร้านอาหาร" {
+  usecase "UC-01 สมัครสมาชิก" as UC01
+  usecase "UC-02.1 เข้าสู่ระบบ" as UC021
+  usecase "UC-02.2 ต่ออายุการเข้าสู่ระบบ" as UC022
+  usecase "UC-02.3 ออกจากระบบ" as UC023
+  usecase "UC-03.1 ดูข้อมูลส่วนตัว" as UC031
+  usecase "UC-03.2 แก้ไขข้อมูลส่วนตัว" as UC032
+}
+
+MGR -- UC01
+MGR -- UC021
+MGR -- UC022
+MGR -- UC023
+MGR -- UC031
+MGR -- UC032
+EMP -- UC01
+EMP -- UC021
+EMP -- UC022
+EMP -- UC023
+EMP -- UC031
+EMP -- UC032
+@enduml

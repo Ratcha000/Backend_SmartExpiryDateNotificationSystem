@@ -1,0 +1,75 @@
+@startuml fig6-suggestion-purchase
+' ภาพที่ 6 Use Case Diagram : การแนะนำเมนูและการวางแผนการสั่งซื้อ
+' กรอบ rectangle = ขอบเขตของระบบ (แอปพลิเคชัน + เซิร์ฟเวอร์ + ฐานข้อมูล) / actor = สิ่งที่อยู่นอกระบบ
+left to right direction
+skinparam defaultFontName "SansSerif"
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam actorStyle stickman
+skinparam nodesep 25
+skinparam ranksep 60
+skinparam actor {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+}
+skinparam usecase {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+  ArrowColor #000000
+}
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+  FontStyle bold
+}
+
+' ---------- ตัวแสดงหลัก (ซ้าย) : ผู้เริ่มใช้งาน use case ----------
+actor "ผู้จัดการร้าน\n(Manager)" as MGR
+actor "พนักงานร้าน\n(Employee)" as EMP
+actor "เวลา\n(Time)" as TIME
+
+' ---------- ขอบเขตของระบบ ----------
+rectangle "ระบบแจ้งเตือนวันหมดอายุวัตถุดิบสำหรับร้านอาหาร" {
+  usecase "UC-17 ขอคำแนะนำเมนูจากวัตถุดิบ" as UC17
+  usecase "UC-17.1 ขอเมนูจากวัตถุดิบ\nใกล้หมดอายุทั้งหมด" as UC171
+  usecase "UC-17.2 ขอเมนูจากวัตถุดิบ\nที่เลือกหลายรายการ" as UC172
+  usecase "UC-17.3 ขอเมนูจากวัตถุดิบ\nรายการเดียว" as UC173
+  usecase "UC-18 ประเมินต้นทุนวัตถุดิบ\nที่ต้องซื้อเพิ่ม" as UC18
+
+  usecase "UC-19 ตั้งค่ารอบการสั่งซื้อ" as UC19
+  usecase "UC-20 สร้างคำแนะนำการสั่งซื้อ" as UC20
+  usecase "UC-22.3 แจ้งเตือนผลการสร้าง\nคำแนะนำการสั่งซื้อ" as UC223
+  usecase "UC-21.1 ดูคำแนะนำการสั่งซื้อ\nรอบล่าสุด" as UC211
+  usecase "UC-21.2 ดูประวัติรอบการสั่งซื้อ" as UC212
+  usecase "UC-21.3 ดูรายละเอียดรอบการสั่งซื้อ" as UC213
+
+  usecase "UC-23 ปรับปรุงข้อมูลราคาตลาด" as UC23
+}
+
+' ---------- ตัวแสดงรอง : ระบบภายนอก (ขวา) ----------
+actor "KKU IntelSphere AI" as AI <<ระบบภายนอก>>
+actor "ระบบข้อมูลราคาสินค้า\nกระทรวงพาณิชย์" as MOC <<ระบบภายนอก>>
+
+MGR -- UC17
+EMP -- UC17
+UC17 <|-- UC171
+UC17 <|-- UC172
+UC17 <|-- UC173
+UC17 <.. UC18 : <<extend>>
+
+MGR -- UC19
+MGR -- UC20
+MGR -- UC211
+MGR -- UC212
+MGR -- UC213
+TIME -- UC20
+TIME -- UC23
+UC20 <.. UC223 : <<extend>>
+
+UC17 -- AI
+UC18 -- AI
+UC18 -- MOC
+UC20 -- AI
+UC23 -- MOC
+@enduml

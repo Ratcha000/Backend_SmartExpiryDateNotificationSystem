@@ -1,0 +1,48 @@
+@startuml usecase-report-4-notification-history
+' Use Case Diagram : การแจ้งเตือนและการติดตามประวัติ
+' อ้างอิง NotificationService, PurchasePlanningScheduler, UsageHistoryService, IngredientService
+left to right direction
+skinparam defaultFontName "SansSerif"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam actor {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+}
+skinparam usecase {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+  ArrowColor #000000
+}
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+}
+
+actor "ผู้ใช้งานระบบ\n(User)" as USER
+actor "ผู้จัดการร้าน\n(Manager)" as MGR
+actor "พนักงานร้าน\n(Employee)" as EMP
+
+USER <|-- MGR
+USER <|-- EMP
+
+rectangle "การแจ้งเตือนและการติดตามประวัติ" {
+  usecase "UC-14 บันทึกประวัติการใช้วัตถุดิบ" as UC14
+  usecase "UC-16.1 ดูรายการประวัติการใช้วัตถุดิบ\n(กรองตามวัตถุดิบ / ประเภทการกระทำ)" as UC161
+  usecase "UC-16.2 ดูรายละเอียดประวัติรายการ" as UC162
+  usecase "UC-22.1 ดูรายการแจ้งเตือน" as UC221
+  usecase "UC-22.2 ทำเครื่องหมายว่าอ่านแล้ว" as UC222
+  usecase "UC-22.3 แจ้งผลการสร้าง\nคำแนะนำการสั่งซื้อ" as UC223
+}
+
+actor "ตัวจับเวลาของระบบ\n(Scheduler)" as SCH
+
+USER -- UC14
+
+MGR -- UC161
+MGR -- UC162
+MGR -- UC221
+MGR -- UC222
+
+UC223 --- SCH
+@enduml

@@ -1,5 +1,6 @@
 package com.app.expiry_system.ingredient.service;
 
+import com.app.expiry_system.common.exception.ForbiddenException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -167,7 +168,7 @@ class IngredientServiceIntegrationTest {
         adjust.setQuantity(new BigDecimal("2.0"));
         adjust.setReason("count correction");
 
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(ForbiddenException.class,
                 () -> ingredientService.adjustQuantity(created.getId(), adjust, employee));
     }
 }

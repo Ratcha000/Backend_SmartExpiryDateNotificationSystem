@@ -1,5 +1,6 @@
 package com.app.expiry_system.purchase.service;
 
+import com.app.expiry_system.common.exception.ForbiddenException;
 import com.app.expiry_system.auth.entity.AppUser;
 import com.app.expiry_system.auth.entity.UserRole;
 import com.app.expiry_system.ingredient.entity.Ingredient;
@@ -433,10 +434,10 @@ public class PurchasePlanningService {
             throw new IllegalArgumentException("User is not assigned to any restaurant");
         }
         if (!restaurantId.equals(currentUser.getRestaurantId())) {
-            throw new IllegalArgumentException("Unauthorized to access this restaurant");
+            throw new ForbiddenException("Unauthorized to access this restaurant");
         }
         if (currentUser.getRole() != UserRole.MANAGER) {
-            throw new IllegalArgumentException("Only Managers can access purchase planning");
+            throw new ForbiddenException("Only Managers can access purchase planning");
         }
         if (!restaurantRepository.existsById(restaurantId)) {
             throw new IllegalArgumentException("Restaurant not found");

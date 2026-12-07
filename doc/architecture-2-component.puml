@@ -1,0 +1,104 @@
+@startuml architecture-2-component
+' ============================================================
+'  Smart Expiry Date Notification System
+'  C4 Model — Level 3: Component Diagram (ภายใน Backend API)
+'  ทุกเส้นมาจาก dependency ที่ inject จริงใน constructor ของแต่ละคลาส
+'  src/main/java/com/app/expiry_system/**
+' ============================================================
+!include <C4/C4_Component>
+
+skinparam defaultFontName "Tahoma"
+LAYOUT_TOP_DOWN()
+
+AddElementTag("planned",   $bgColor="#F2F2F2", $fontColor="#555555", $borderColor="#888888", $borderStyle=DashedLine(), $legendText="ยังไม่พัฒนา (Phase 2)")
+AddElementTag("security", $fontColor="#FFFFFF",  $bgColor="#5B6B7C", $legendText="Security")
+AddElementTag("core", $fontColor="#FFFFFF",      $bgColor="#2F6FB0", $legendText="โมดูลพื้นฐาน")
+AddElementTag("stock", $fontColor="#FFFFFF",     $bgColor="#2E8B57", $legendText="โมดูลจัดการสต็อก")
+AddElementTag("ai", $fontColor="#FFFFFF",        $bgColor="#7A4FB5", $legendText="โมดูลช่วยตัดสินใจ (AI)")
+AddElementTag("scheduler", $fontColor="#FFFFFF", $bgColor="#C0712B", $legendText="งานอัตโนมัติ (@Scheduled)")
+AddElementTag("client", $fontColor="#FFFFFF",    $bgColor="#8C8C8C", $legendText="Client ต่อระบบภายนอก")
+
+title Backend API — โครงสร้างภายใน (C4 Component)
+
+Container(mobile, "Mobile Application", "React Native", "Phase 2", $tags="planned")
+
+Container_Boundary(api, "Backend API (Spring Boot 4.1)") {
+
+    Component(jwtFilter, "JwtAuthenticationFilter", "Spring Security Filter", "ตรวจ Bearer token ทุก request\nยกเว้น /api/auth/register, login, refresh\nและ Swagger")
+
+    Boundary(core, "พื้นฐาน") {
+        Component(auth, "Auth", "AuthController, UserController\nAuthService, UserService, JwtService", "สมัคร / ล็อกอิน / refresh / logout\nAccess 15 นาที, Refresh 7 วัน\nRole: MANAGER, EMPLOYEE", $tags="core")
+        Component(restaurant, "Restaurant", "RestaurantController\nRestaurantService", "สร้างร้าน, join ด้วย invite code,\nสมาชิกในร้าน, regenerate code", $tags="core")
+    }
+
+    Boundary(stock, "จัดการสต็อก") {
+        Component(ocr, "OCR", "OcrController\nOcrScanService", "Regex 5 pattern: dd/mm/yyyy, yyyy-mm-dd,\nmm/yyyy, 15 NOV 2026, ddmmyyyy\nให้คะแนน EXP +100 / MFG −80\nแปลง พ.ศ. → ค.ศ.\n(ไม่บันทึก DB, คืนผลให้ผู้ใช้ยืนยัน)", $tags="stock")
+        Component(ingredient, "Ingredient", "IngredientController\nIngredientService", "วัตถุดิบแยก lot, เพิ่มแบบ batch\nconsume / restock / adjust / used\nสถานะ ACTIVE, USED, EXPIRED, DELETED\nของใกล้หมดอายุ / ใกล้หมดสต็อก", $tags="stock")
+        Component(usage, "Usage History", "UsageHistoryController\nUsageHistoryService", "ประวัติ 7 ประเภท: ADDED, EDITED,\nCONSUMED, RESTOCKED, ADJUSTED,\nUSED, DELETED", $tags="stock")
+        Component(notification, "Notification", "NotificationController\nNotificationService", "แจ้งเตือนในแอป (เก็บใน DB)\nดึงรายการ / mark as read", $tags="stock")
+    }
+
+    Boundary(ai, "ช่วยตัดสินใจ (AI)") {
+        Component(suggestion, "Menu Suggestion", "SuggestionController\nSuggestionService", "แนะนำเมนูจากวัตถุดิบ\nที่ใกล้หมดอายุจริงของร้าน", $tags="ai")
+        Component(menucost, "Menu Cost", "MenuCostService\nMarketProductCatalog (moc-products.tsv)", "คำนวณต้นทุนเมนูจากราคาตลาด\nAI จับคู่วัตถุดิบ ↔ สินค้า MOC\nเก็บ snapshot เป็น cache", $tags="ai")
+        Component(purchase, "Purchase Planning", "PurchasePlanningController\nPurchasePlanningService, PurchaseRunWriter", "ตั้งค่ารอบซื้อ, สร้างคำแนะนำ\nปริมาณซื้อจากประวัติการใช้จริง\nเก็บประวัติการรัน 20 ครั้งล่าสุด", $tags="ai")
+    }
+
+    Boundary(jobs, "งานอัตโนมัติ (Asia/Bangkok)") {
+        Component(purchaseJob, "PurchasePlanningScheduler", "@Scheduled cron 0 * * * * *", "ทุก 1 นาที: ร้านไหนถึงวัน/เวลาซื้อ\n→ สร้างแผนซื้อ → แจ้งเตือน MANAGER", $tags="scheduler")
+        Component(priceJob, "MarketPriceRefreshScheduler", "@Scheduled cron 0 0 7,13 * * *\n+ ApplicationReadyEvent", "ดึงราคาตลาดใหม่\n07:00, 13:00 และตอนเริ่มระบบ", $tags="scheduler")
+    }
+
+    Component(repos, "Repositories", "Spring Data JPA (11 ตัว)", "AppUser, Restaurant, Ingredient,\nUsageHistory, AppNotification,\nPurchaseSetting / Run / Recommendation,\nMarketPriceSnapshot, IngredientPriceMapping")
+
+    Boundary(clients, "Clients") {
+        Component(kkuClient, "KkuAiClient", "Spring RestClient", "เรียก LLM, บังคับตอบเป็น JSON", $tags="client")
+        Component(mocClient, "MarketPriceClient", "Spring RestClient", "ดึงราคาขายปลีกรายสินค้า", $tags="client")
+    }
+}
+
+ContainerDb(db, "Database", "PostgreSQL (Supabase)", "Spring Data JPA Repositories 11 ตัว")
+System_Ext(kkuai, "KKU Gen AI", "OpenAI-compatible API")
+System_Ext(moc, "MOC Data API", "dataapi.moc.go.th")
+
+' ---------- request จากแอป ----------
+Rel(mobile, jwtFilter, "HTTPS / JSON", "Bearer JWT")
+Rel(jwtFilter, auth, "ตรวจ token / โหลดผู้ใช้")
+Rel(jwtFilter, restaurant, "ส่งต่อ request")
+Rel(jwtFilter, ingredient, "ส่งต่อ request")
+Rel(jwtFilter, ocr, "ส่งต่อ request")
+Rel(jwtFilter, usage, "ส่งต่อ request")
+Rel(jwtFilter, notification, "ส่งต่อ request")
+Rel(jwtFilter, suggestion, "ส่งต่อ request")
+Rel(jwtFilter, purchase, "ส่งต่อ request")
+
+' ---------- การเรียกใช้ข้ามโมดูล ----------
+Rel(ingredient, usage, "บันทึกประวัติ\nทุกการเปลี่ยนแปลงสต็อก")
+Rel(suggestion, ingredient, "อ่านวัตถุดิบใกล้หมดอายุ")
+Rel(menucost, suggestion, "ใช้เมนูที่ AI แนะนำ")
+Rel(purchase, ingredient, "อ่านสต็อกปัจจุบัน")
+Rel(purchase, usage, "อ่านประวัติการใช้")
+Rel(purchaseJob, purchase, "generate (SCHEDULED)")
+Rel(purchaseJob, notification, "สร้างแจ้งเตือน\nสำเร็จ / ล้มเหลว")
+Rel(priceJob, menucost, "refresh ราคา")
+
+' ---------- ระบบภายนอก ----------
+Rel(suggestion, kkuClient, "prompt")
+Rel(menucost, kkuClient, "จับคู่สินค้า")
+Rel(purchase, kkuClient, "prompt")
+Rel(menucost, mocClient, "ขอราคา")
+Rel(kkuClient, kkuai, "POST /chat/completions", "HTTPS")
+Rel(mocClient, moc, "GET /gis-product-prices", "HTTPS")
+
+' ---------- ชั้นข้อมูล ----------
+Rel(auth, repos, "")
+Rel(restaurant, repos, "")
+Rel(ingredient, repos, "")
+Rel(usage, repos, "")
+Rel(notification, repos, "")
+Rel(menucost, repos, "")
+Rel(purchase, repos, "")
+Rel(repos, db, "อ่าน / เขียน", "JPA / Hibernate, JDBC")
+
+SHOW_LEGEND()
+@enduml

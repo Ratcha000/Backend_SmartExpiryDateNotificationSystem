@@ -1,0 +1,63 @@
+@startuml usecase-report-3-ingredient
+' Use Case Diagram : การจัดการวัตถุดิบและสต็อก
+' อ้างอิง IngredientController, IngredientService, UsageHistoryService, OcrController
+left to right direction
+skinparam defaultFontName "SansSerif"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam actor {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+}
+skinparam usecase {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+  ArrowColor #000000
+}
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+}
+
+actor "ผู้ใช้งานระบบ\n(User)" as USER
+actor "ผู้จัดการร้าน\n(Manager)" as MGR
+actor "พนักงานร้าน\n(Employee)" as EMP
+
+USER <|-- MGR
+USER <|-- EMP
+
+rectangle "การจัดการวัตถุดิบและสต็อก" {
+  usecase "UC-08.1 เพิ่มวัตถุดิบรายชิ้น" as UC081
+  usecase "UC-08.2 เพิ่มวัตถุดิบแบบล็อต" as UC082
+  usecase "UC-09 สแกนวันหมดอายุจากฉลาก\nด้วย OCR" as UC09
+  usecase "UC-10 ดูรายการและรายละเอียดวัตถุดิบ" as UC10
+  usecase "UC-11 แก้ไข เปลี่ยนสถานะ\nหรือลบวัตถุดิบ" as UC11
+  usecase "UC-12 ตัดจ่าย / เติมสต็อก\n/ บันทึกว่าใช้หมด" as UC12
+  usecase "UC-14 บันทึกประวัติการใช้วัตถุดิบ" as UC14
+  usecase "UC-15.1 ดูวัตถุดิบใกล้หมดอายุ" as UC151
+  usecase "UC-15.2 ดูวัตถุดิบที่หมดอายุแล้ว" as UC152
+  usecase "UC-15.3 ดูวัตถุดิบที่สต็อกต่ำ" as UC153
+  usecase "UC-13 ปรับจำนวนคงเหลือโดยตรง" as UC13
+  usecase "UC-16 ดูรายงานประวัติการใช้วัตถุดิบ" as UC16
+}
+
+USER -- UC081
+USER -- UC082
+USER -- UC10
+USER -- UC11
+USER -- UC12
+USER -- UC151
+USER -- UC152
+USER -- UC153
+
+MGR -- UC13
+MGR -- UC16
+
+UC081 <.. UC09 : <<extend>>
+UC082 <.. UC09 : <<extend>>
+UC081 ..> UC14 : <<include>>
+UC082 ..> UC14 : <<include>>
+UC11 ..> UC14 : <<include>>
+UC12 ..> UC14 : <<include>>
+UC13 ..> UC14 : <<include>>
+@enduml

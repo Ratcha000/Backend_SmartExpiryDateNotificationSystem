@@ -1,5 +1,6 @@
 package com.app.expiry_system.auth.service;
 
+import com.app.expiry_system.common.exception.ForbiddenException;
 import com.app.expiry_system.auth.dto.UserResponse;
 import com.app.expiry_system.auth.dto.UserUpdateRequest;
 import com.app.expiry_system.auth.entity.AppUser;
@@ -36,7 +37,7 @@ public class UserService {
                 && currentUser.getRestaurantId().equals(user.getRestaurantId());
 
         if (!isSelf && !isManagerOfSameRestaurant) {
-            throw new IllegalArgumentException("Unauthorized to update this user");
+            throw new ForbiddenException("Unauthorized to update this user");
         }
 
         if (request.getDisplayName() != null) {

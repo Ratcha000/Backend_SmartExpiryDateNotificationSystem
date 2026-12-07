@@ -1,0 +1,72 @@
+@startuml usecase-report-5-suggestion-purchase
+' Use Case Diagram : ระบบแนะนำและวางแผนการจัดซื้อ
+' อ้างอิง SuggestionService, MenuCostService, MarketPriceRefreshScheduler,
+'        PurchasePlanningService, PurchasePlanningScheduler
+left to right direction
+skinparam defaultFontName "SansSerif"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam actor {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+}
+skinparam usecase {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+  ArrowColor #000000
+}
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+}
+
+actor "ผู้ใช้งานระบบ\n(User)" as USER
+actor "ผู้จัดการร้าน\n(Manager)" as MGR
+actor "พนักงานร้าน\n(Employee)" as EMP
+
+USER <|-- MGR
+USER <|-- EMP
+
+rectangle "ระบบแนะนำและวางแผนการจัดซื้อ" {
+  package "วางแผนการสั่งซื้อ" {
+    usecase "UC-19 ตั้งค่ารอบการสั่งซื้อ" as UC19
+    usecase "UC-20 สร้างคำแนะนำการสั่งซื้อ" as UC20
+    usecase "UC-21.1 ดูคำแนะนำการสั่งซื้อรอบล่าสุด" as UC211
+    usecase "UC-21.2 ดูประวัติรอบการสั่งซื้อ" as UC212
+    usecase "UC-21.3 ดูรายละเอียดรอบการสั่งซื้อ" as UC213
+  }
+  usecase "UC-23 ปรับปรุงข้อมูลราคาตลาด" as UC23
+  package "แนะนำเมนูจากวัตถุดิบ" {
+    usecase "UC-17 ขอคำแนะนำเมนูจาก\nวัตถุดิบใกล้หมดอายุ" as UC17
+    usecase "UC-17.1 ดูวัตถุดิบใกล้หมดอายุ\nพร้อมเมนูแนะนำ" as UC171
+    usecase "UC-17.2 ขอเมนูจากวัตถุดิบ\nที่เลือกหลายรายการ" as UC172
+    usecase "UC-17.3 ขอเมนูจากวัตถุดิบ\nรายการเดียว" as UC173
+    usecase "UC-18 ประเมินต้นทุนวัตถุดิบ\nที่ต้องซื้อเพิ่ม" as UC18
+  }
+}
+
+actor "ตัวจับเวลาของระบบ\n(Scheduler)" as SCH
+actor "KKU IntelSphere AI" as AI
+actor "ระบบราคาสินค้า\nกรมการค้าภายใน" as MOC
+
+USER -- UC17
+
+UC17 <|-- UC171
+UC17 <|-- UC172
+UC17 <|-- UC173
+UC17 <.. UC18 : <<extend>>
+
+MGR -- UC19
+MGR -- UC20
+MGR -- UC211
+MGR -- UC212
+MGR -- UC213
+
+UC17 --- AI
+UC18 --- AI
+UC18 --- MOC
+UC20 --- AI
+UC20 --- SCH
+UC23 --- SCH
+UC23 --- MOC
+@enduml

@@ -6,9 +6,17 @@ import com.app.expiry_system.auth.dto.RefreshTokenRequest;
 import com.app.expiry_system.auth.dto.RegisterRequest;
 import com.app.expiry_system.auth.dto.UserResponse;
 import com.app.expiry_system.auth.entity.AppUser;
+import com.app.expiry_system.auth.entity.RefreshToken;
 import com.app.expiry_system.auth.repository.AppUserRepository;
+import com.app.expiry_system.auth.repository.RefreshTokenRepository;
 import com.app.expiry_system.auth.security.AppUserPrincipal;
 import com.app.expiry_system.auth.security.JwtService;
+import com.app.expiry_system.common.exception.InvalidTokenException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
+import java.util.HexFormat;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,10 +27,13 @@ public class AuthService {
     private final AppUserRepository appUserRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final RefreshTokenRepository refreshTokenRepository;
 
     public AuthService(AppUserRepository appUserRepository,
                        PasswordEncoder passwordEncoder,
-                       JwtService jwtService) {
+                       JwtService jwtService,
+                       RefreshTokenRepository refreshTokenRepository) {
+        this.refreshTokenRepository = refreshTokenRepository;
         this.appUserRepository = appUserRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
@@ -50,6 +61,7 @@ public class AuthService {
         return buildAuthResponse(savedUser);
     }
 
+    @Transactional
     public AuthResponse login(LoginRequest request) {
         String normalizedEmail = request.getEmail().trim().toLowerCase();
         AppUser user = appUserRepository.findByEmailIgnoreCase(normalizedEmail)
@@ -62,17 +74,52 @@ public class AuthService {
         return buildAuthResponse(user);
     }
 
+    /**
+     * Rotates the refresh token: the presented token is revoked and a new pair is issued.
+     * Any failure is reported as {@link InvalidTokenException} (HTTP 401) so the client
+     * knows to send the user back to the login screen.
+     * Presenting a token that was already revoked is treated as token theft: every
+     * refresh token of that user is revoked. The revocation must survive the 401, hence noRollbackFor.
+     */
+    @Transactional(noRollbackFor = InvalidTokenException.class)
     public AuthResponse refresh(RefreshTokenRequest request) {
         String refreshToken = request.getRefreshToken().trim();
         if (!jwtService.isRefreshTokenValid(refreshToken)) {
-            throw new IllegalArgumentException("Invalid refresh token");
+            throw new InvalidTokenException("Invalid or expired refresh token");
         }
 
-        String email = jwtService.extractUsername(refreshToken);
-        AppUser user = appUserRepository.findByEmailIgnoreCase(email)
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+        Instant now = Instant.now();
+        RefreshToken stored = refreshTokenRepository.findByTokenHash(hash(refreshToken))
+                .orElseThrow(() -> new InvalidTokenException("Invalid or expired refresh token"));
 
+        if (stored.isRevoked()) {
+            refreshTokenRepository.revokeAllActiveByUserId(stored.getUserId(), now);
+            throw new InvalidTokenException("Refresh token has been revoked");
+        }
+        if (stored.isExpired(now)) {
+            throw new InvalidTokenException("Invalid or expired refresh token");
+        }
+
+        AppUser user = appUserRepository.findById(stored.getUserId())
+                .orElseThrow(() -> new InvalidTokenException("Invalid or expired refresh token"));
+
+        stored.setRevokedAt(now);
+        refreshTokenRepository.save(stored);
         return buildAuthResponse(user);
+    }
+
+    /**
+     * Revokes the given refresh token. Always succeeds (idempotent), even for unknown tokens,
+     * so the client can always finish logging out.
+     */
+    @Transactional
+    public void logout(RefreshTokenRequest request) {
+        refreshTokenRepository.findByTokenHash(hash(request.getRefreshToken().trim()))
+                .filter(token -> !token.isRevoked())
+                .ifPresent(token -> {
+                    token.setRevokedAt(Instant.now());
+                    refreshTokenRepository.save(token);
+                });
     }
 
     public UserResponse getCurrentUser(AppUserPrincipal principal) {
@@ -80,10 +127,27 @@ public class AuthService {
     }
 
     private AuthResponse buildAuthResponse(AppUser user) {
+        String refreshToken = jwtService.generateRefreshToken(user);
+
+        RefreshToken stored = new RefreshToken();
+        stored.setUserId(user.getId());
+        stored.setTokenHash(hash(refreshToken));
+        stored.setExpiresAt(jwtService.extractExpiration(refreshToken));
+        refreshTokenRepository.save(stored);
+
         return new AuthResponse(
                 jwtService.generateAccessToken(user),
-                jwtService.generateRefreshToken(user),
+                refreshToken,
                 toUserResponse(user));
+    }
+
+    private static String hash(String token) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest);
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 is not available", exception);
+        }
     }
 
     private UserResponse toUserResponse(AppUser user) {

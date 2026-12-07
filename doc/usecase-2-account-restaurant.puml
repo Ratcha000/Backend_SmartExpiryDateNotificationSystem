@@ -1,0 +1,39 @@
+@startuml usecase-2-account-restaurant
+!include _style.iuml
+left to right direction
+title แผนภาพยูสเคสส่วนที่ 1 : การจัดการบัญชีผู้ใช้และร้านอาหาร
+
+actor "ผู้จัดการร้าน\n(Manager)" as MGR
+actor "พนักงาน\n(Employee)" as EMP
+
+rectangle "ระบบแจ้งเตือนวันหมดอายุวัตถุดิบสำหรับร้านอาหาร" {
+
+  package "1. จัดการบัญชีผู้ใช้" {
+    usecase "UC-01\nสมัครสมาชิก"             as UC01
+    usecase "UC-02\nเข้าสู่ระบบ / ออกจากระบบ" as UC02
+    usecase "UC-03\nดูและแก้ไขข้อมูลส่วนตัว"  as UC03
+  }
+
+  package "2. จัดการร้านอาหาร" {
+    usecase "UC-04\nสร้างร้านอาหาร"           as UC04
+    usecase "UC-05\nแก้ไขข้อมูลร้าน"          as UC05
+    usecase "UC-06\nสร้างรหัสเชิญเข้าร่วมร้าน" as UC06
+    usecase "UC-08\nดูรายชื่อสมาชิกในร้าน"    as UC08
+    usecase "UC-07\nเข้าร่วมร้านด้วยรหัสเชิญ"  as UC07
+  }
+}
+
+MGR -- UC04
+MGR -- UC05
+MGR -- UC06
+MGR -- UC01
+MGR -- UC02
+MGR -- UC03
+MGR -- UC08
+
+EMP -- UC01
+EMP -- UC02
+EMP -- UC03
+EMP -- UC08
+EMP -- UC07
+@enduml

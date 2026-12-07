@@ -1,0 +1,209 @@
+% =====================================================================
+% บทที่ 4 — วางต่อจากหัวข้อ 4.4.6 (ผลการทดสอบ) เป็นหัวข้อ 4.4.7
+% และเพิ่ม PT-01 ถึง PT-03 ในแถว FR-10 ของตาราง Traceability Matrix
+% ต้องมีใน preamble:  \usepackage{longtable,array}
+% =====================================================================
+
+\subsection{การทดสอบและประเมินพรอมต์ (Prompt Testing)}
+กรณีทดสอบ TC-40 ถึง TC-42 ตรวจว่าฟังก์ชันแนะนำเมนูทำงานได้ แต่ไม่ได้วัดคุณภาพคำตอบของ AI
+จึงออกแบบการทดสอบพรอมต์เพิ่ม 3 ชุด ตามตารางที่ \ref{tab:pt-overview}
+ทุกชุดเขียนเป็น JUnit 5 และรันด้วย \texttt{./mvnw test} เมื่อวันที่ 25 ตุลาคม 2569
+บนสภาพแวดล้อมเดียวกับหัวข้อ 4.4.1 โดย PT-01 และ PT-03 เรียกแบบจำลอง \texttt{gemini-3.5-flash-lite}
+ผ่าน KKU IntelSphere จริง
+
+\begin{longtable}{|p{1.2cm}|p{4.2cm}|p{4.4cm}|p{1.4cm}|p{1.6cm}|}
+\caption{ภาพรวมชุดทดสอบพรอมต์}\label{tab:pt-overview}\\
+\hline
+\textbf{รหัส} & \textbf{ชุดทดสอบ (คลาส)} & \textbf{วัตถุประสงค์} & \textbf{เรียก AI} & \textbf{จำนวน} \\ \hline
+\endfirsthead
+\hline
+\textbf{รหัส} & \textbf{ชุดทดสอบ (คลาส)} & \textbf{วัตถุประสงค์} & \textbf{เรียก AI} & \textbf{จำนวน} \\ \hline
+\endhead
+PT-01 & เปรียบเทียบพรอมต์ 4 แบบ \newline (\texttt{SuggestionPrompt\allowbreak ComparisonTest}) & เลือกโครงสร้างพรอมต์ที่เหมาะสม & ใช่ & 12 ครั้ง \\ \hline
+PT-02 & กฎตรวจคำตอบแบบ Deterministic \newline (\texttt{SuggestionService\allowbreak DeterministicTest}) & ยืนยันว่าตัวตรวจกฎทำงานถูกต้อง & ไม่ & 5 กรณี \\ \hline
+PT-03 & เรียก AI จริงผ่าน Service \newline (\texttt{SuggestionService\allowbreak LiveAiIntegrationTest}) & ยืนยันว่าพรอมต์ที่ใช้จริงผ่านกฎ & ใช่ & 2 กรณี \\ \hline
+\end{longtable}
+
+\subsubsection{กฎตรวจคำตอบและตัวชี้วัด}
+กำหนดกฎตรวจคำตอบของ AI 4 ข้อ โดย PT-02 ทดสอบตัวตรวจของทุกข้อ
+และ PT-03 ใช้ Rule 1, 2 และ 4 ตรวจคำตอบจริง
+\begin{enumerate}
+  \item \textbf{Rule 1 Schema Compliance:} คำตอบแปลงเป็น \texttt{SuggestedMenuResponse} ได้ ทุกฟิลด์ไม่ว่าง
+        \texttt{steps} มีอย่างน้อย 1 ขั้นตอน และ \texttt{priority} เป็น HIGH, MEDIUM หรือ LOW
+  \item \textbf{Rule 2 Stock Grounding:} ทุกรายการใน \texttt{ingredientsInStock} ต้องมีในสต็อกจริงของร้าน
+  \item \textbf{Rule 3 Urgent Priority:} เมนูที่ใช้วัตถุดิบเร่งด่วนต้องมี \texttt{priority = HIGH}
+  \item \textbf{Rule 4 Non-empty Response:} รายการเมนูต้องไม่ว่าง เมื่อมีวัตถุดิบตั้งต้น
+\end{enumerate}
+
+ตัวชี้วัดที่ใช้ใน PT-01 มีดังนี้
+\begin{itemize}
+  \item \textbf{JSON Valid Rate} = จำนวนครั้งที่แปลงคำตอบได้ / จำนวนครั้งที่เรียก $\times$ 100
+  \item \textbf{Grounding Accuracy} = จำนวนรายการใน \texttt{ingredientsInStock} ที่มีในสต็อกจริง /
+        จำนวนรายการใน \texttt{ingredientsInStock} ทั้งหมด $\times$ 100
+  \item \textbf{Hallucination} = จำนวนรายการใน \texttt{ingredientsInStock} ที่ไม่มีในสต็อกจริง (เป้าหมาย 0)
+  \item \textbf{จำนวนเมนู} ต้องอยู่ระหว่าง 1--3 เมนู
+  \item \textbf{ภาษาของคำตอบ} และ \textbf{การปรับสไตล์ตามประเภทร้าน} ประเมินโดยผู้จัดทำ
+\end{itemize}
+
+\subsubsection{PT-01 การเปรียบเทียบพรอมต์ 4 แบบ}
+\textbf{การออกแบบการทดลอง}
+ตัวแปรต้นคือรูปแบบพรอมต์ 4 แบบ ตามทฤษฎีในหัวข้อ 2.1.5 ได้แก่
+(1) System--User แบบมีกฎกำกับ ซึ่งเป็นต้นแบบของพรอมต์ที่ใช้จริง
+(2) CO-STAR (3) Few-Shot Chain-of-Thought และ (4) XML Tag
+และประเภทร้าน 3 แบบ ได้แก่ ร้านอาหารตามสั่ง ร้าน Fast Food และร้าน Fine Dining
+ตัวแปรควบคุมคือสต็อกชุดเดียวกัน 4 รายการ (ตารางที่ \ref{tab:pt-data}) แบบจำลองเดียวกัน
+และขอเมนูสูงสุด 3 เมนูเท่ากัน รวม 4 พรอมต์ $\times$ 3 ประเภทร้าน = 12 ครั้ง ครั้งละ 1 คำขอ
+
+\begin{longtable}{|p{3cm}|p{2cm}|p{1.6cm}|p{2cm}|p{3.6cm}|}
+\caption{ข้อมูลสต็อกที่ใช้ใน PT-01}\label{tab:pt-data}\\
+\hline
+\textbf{วัตถุดิบ} & \textbf{หมวดหมู่} & \textbf{ปริมาณ} & \textbf{daysLeft} & \textbf{บทบาท} \\ \hline
+หมูสันใน & meat & 5.0 kg & 2 & วัตถุดิบตั้งต้น (เร่งด่วน) \\ \hline
+หน่อไม้ฝรั่ง & vegetable & 2.0 kg & 3 & วัตถุดิบตั้งต้น \\ \hline
+หอมแดง & seasoning & 1.0 kg & 15 & สต็อกอื่น \\ \hline
+ไข่ไก่ & egg & 30 pcs & 10 & สต็อกอื่น \\ \hline
+\end{longtable}
+
+{\small
+\begin{longtable}{|p{2.3cm}|p{1.5cm}|p{2.6cm}|p{1.4cm}|p{1.5cm}|p{3.0cm}|}
+\caption{สรุปผล PT-01 แยกตามพรอมต์ (รวม 3 ประเภทร้าน)}\label{tab:pt-summary}\\
+\hline
+\textbf{พรอมต์} & \textbf{JSON Valid} & \textbf{จำนวนเมนู \newline (ตามสั่ง/Fast Food/Fine Dining)} & \textbf{Grounding} & \textbf{Hallucina\-tion} & \textbf{ภาษาไทย} \\ \hline
+\endfirsthead
+\hline
+\textbf{พรอมต์} & \textbf{JSON Valid} & \textbf{จำนวนเมนู \newline (ตามสั่ง/Fast Food/Fine Dining)} & \textbf{Grounding} & \textbf{Hallucina\-tion} & \textbf{ภาษาไทย} \\ \hline
+\endhead
+1. System--User & 3/3 (100\%) & 3 / 1 / 1 = 5 & 100\% & 0 & ครบทุกเมนู \\ \hline
+2. CO-STAR & 3/3 (100\%) & 3 / 3 / 2 = 8 & 100\% & 0 & ไม่ครบ: Fine Dining ตอบภาษาอังกฤษ 2 เมนู \\ \hline
+3. Few-Shot CoT & 3/3 (100\%) & 1 / 2 / 1 = 4 & 100\% & 0 & เกือบครบ: Fine Dining ชื่อเมนูภาษาอังกฤษ \\ \hline
+4. XML Tag & 2/3 (66.7\%) & 2 / ล้มเหลว / 2 = 4 & 100\% & 0 & เกือบครบ: ชื่อเมนูผิดรูป ``พork'' \\ \hline
+\textbf{รวม} & \textbf{11/12 (91.7\%)} & 9 / 6 / 6 = 21 & \textbf{100\%} & \textbf{0} & \\ \hline
+\end{longtable}
+}
+
+\begin{longtable}{|p{2.6cm}|p{5.2cm}|p{5.4cm}|}
+\caption{การปรับสไตล์เมนูตามประเภทร้าน}\label{tab:pt-style}\\
+\hline
+\textbf{ประเภทร้าน} & \textbf{ตัวอย่างเมนูที่ได้} & \textbf{ผลการประเมิน} \\ \hline
+\endfirsthead
+\hline
+\textbf{ประเภทร้าน} & \textbf{ตัวอย่างเมนูที่ได้} & \textbf{ผลการประเมิน} \\ \hline
+\endhead
+ร้านอาหารตามสั่ง & หมูสันในผัดหน่อไม้ฝรั่ง, ข้าวหน้าหมูสันในผัดไข่, ไข่เจียวหมูสับ & ทุกพรอมต์ให้เมนูผัดและข้าวราดจานเดียว \\ \hline
+ร้าน Fast Food & เบอร์เกอร์หมูสันใน, แร็ปหมูสันใน, หมูชุบแป้งทอดเสียบไม้ & CO-STAR และ CoT ปรับได้ชัดเจน ส่วนพรอมต์ 1 ยังเป็นข้าวหน้าแต่เติมคำว่า ``สไตล์ฟาสต์ฟู้ด'' \\ \hline
+ร้าน Fine Dining & สเต็กหมูสันในซอสครีม, Sous-vide Pork Tenderloin, มูสไข่ไก่ & ทุกพรอมต์ใช้เทคนิคอาหารตะวันตกชั้นสูง \\ \hline
+\end{longtable}
+
+\textbf{การวิเคราะห์ผล PT-01}
+\begin{enumerate}
+  \item ทุกพรอมต์ไม่พบ Hallucination ใน \texttt{ingredientsInStock} จากเมนูทั้งหมด 21 เมนู
+  \item พรอมต์แบบ XML Tag ล้มเหลว 1 ครั้งในร้าน Fast Food เพราะ AI ใช้ชื่อฟิลด์ \texttt{menuDescription}
+        แทน \texttt{description} แสดงว่าการระบุ schema ในพรอมต์อย่างเดียวไม่รับประกันว่าคำตอบจะตรงโครงสร้าง
+  \item พรอมต์แบบ CO-STAR ได้เมนูมากและหลากหลายที่สุด แต่ตอบเป็นภาษาอังกฤษในร้าน Fine Dining
+        เนื่องจากพรอมต์ไม่ได้ระบุภาษา
+  \item พรอมต์แบบ Few-Shot CoT ได้รับอิทธิพลจากตัวอย่างในพรอมต์ ซึ่งเป็นเบอร์เกอร์ของร้าน Fast Food
+        ผลของร้าน Fast Food จึงเป็นเบอร์เกอร์และแร็ปตามตัวอย่าง
+  \item พรอมต์แบบ System--User ได้ JSON ถูกต้องทุกครั้งและตอบภาษาไทยครบ แต่ได้จำนวนเมนูน้อย
+        (1 เมนูในร้าน Fast Food และ Fine Dining) ซึ่งยังอยู่ในเงื่อนไข ``สูงสุด 3 เมนู''
+\end{enumerate}
+
+\textbf{การเลือกพรอมต์}
+ระบบเลือกโครงสร้างแบบ System--User เพราะให้ JSON ถูกต้องทุกครั้งและตอบภาษาไทยครบ
+ซึ่งสำคัญกว่าจำนวนเมนู เนื่องจากถ้าแปลงคำตอบไม่ได้ ผู้ใช้จะไม่ได้เมนูเลย
+จากนั้นปรับปรุงเป็นพรอมต์ที่ใช้จริงในหัวข้อ 4.2.6 โดยเพิ่มกฎให้เลือกเมนูที่ทำได้จริง
+กฎให้เมนูตรงกับวิธีปรุงและการเสิร์ฟของประเภทร้าน กฎสำหรับกรณีไม่ระบุประเภทร้าน
+และสำหรับพรอมต์วัตถุดิบใกล้หมดอายุ ได้บังคับจำนวน 1--3 เมนู ให้รวมวัตถุดิบหลายชนิดในเมนูเดียวเมื่อเข้ากันได้
+กำหนด priority เป็น HIGH เมื่อ daysLeft $\leq$ 1 และให้ \texttt{reason} ระบุวัตถุดิบที่ช่วยใช้
+
+\subsubsection{PT-02 การทดสอบกฎตรวจคำตอบแบบ Deterministic}
+ชุดนี้ไม่เรียก AI แต่ใช้คำตอบจำลองที่รู้ผลล่วงหน้า เพื่อยืนยันว่าโค้ดตรวจกฎแต่ละข้อทำงานถูกต้อง
+ก่อนนำไปตรวจคำตอบจริงใน PT-03
+
+\begin{longtable}{|p{4.2cm}|p{1.3cm}|p{5.6cm}|p{1.4cm}|}
+\caption{ผลการทดสอบ PT-02}\\
+\hline
+\textbf{กรณีทดสอบ} & \textbf{กฎ} & \textbf{ข้อมูลจำลอง} & \textbf{ผล} \\ \hline
+\endfirsthead
+\hline
+\textbf{กรณีทดสอบ} & \textbf{กฎ} & \textbf{ข้อมูลจำลอง} & \textbf{ผล} \\ \hline
+\endhead
+\texttt{testJsonSchema\allowbreak Compliance} & Rule 1 & JSON เมนู ``ผัดกะเพราหมูสับ'' & ผ่าน \\ \hline
+\texttt{testStrictStock\allowbreak GroundingRule} & Rule 2 & สต็อก [หมูสับ, ไข่ไก่, กระเทียม, น้ำมันพืช] กับเมนู ``ข้าวไข่ข้นหมูสับ'' & ผ่าน \\ \hline
+\texttt{testUrgent\allowbreak PriorityRule} & Rule 3 & เมนู ``แกงจืดหมูบะช่อ'' ที่ใช้หมูสับเร่งด่วน & ผ่าน \\ \hline
+\texttt{testNonEmptyMenu\allowbreak ResponseGuard} & Rule 4 & รายการ 1 เมนู & ผ่าน \\ \hline
+\texttt{testMetric\allowbreak Calculation} & -- & ค่าคงที่ในโค้ด & ผ่าน \\ \hline
+\end{longtable}
+กรณี \texttt{testMetricCalculation} ตรวจเพียงสูตรคำนวณ Pass Rate ด้วยค่าคงที่ในโค้ด
+ตัวเลขที่พิมพ์ออกมาจึงไม่ใช่ผลความแม่นยำของ AI
+
+\subsubsection{PT-03 การเรียก AI จริงผ่าน SuggestionService}
+ชุดนี้ใช้พรอมต์ที่ใช้จริงในระบบ (หัวข้อ 4.2.6) ผ่าน \texttt{SuggestionService}
+และมี assertion ตามกฎ ถ้าคำตอบผิดกฎข้อใด JUnit จะล้มเหลว
+ข้อมูลทดสอบคือ หมูสับ (daysLeft = 2) ผักกาดขาว (daysLeft = 3) กระเทียม (daysLeft = 15) และไข่ไก่ (daysLeft = 10)
+กำหนด notifyDaysBefore = 2 และไม่ระบุประเภทร้าน
+
+\begin{longtable}{|p{2.2cm}|p{4.4cm}|p{2.2cm}|p{3.0cm}|p{1.2cm}|}
+\caption{ผลการทดสอบ PT-03}\label{tab:pt03}\\
+\hline
+\textbf{กรณี} & \textbf{คำขอ} & \textbf{กฎที่ตรวจ} & \textbf{ผลลัพธ์} & \textbf{เวลา*} \\ \hline
+\endfirsthead
+\hline
+\textbf{กรณี} & \textbf{คำขอ} & \textbf{กฎที่ตรวจ} & \textbf{ผลลัพธ์} & \textbf{เวลา*} \\ \hline
+\endhead
+PT-03.1 \newline เลือกวัตถุดิบเอง & [หมูสับ, ผักกาดขาว], สูงสุด 3 เมนู, ภาษาไทย & Rule 1, 2, 4 & 3 เมนู ผ่านทุกกฎ & 3.6 s \\ \hline
+PT-03.2 \newline ใกล้หมดอายุ & ให้ระบบเลือกวัตถุดิบใกล้หมดอายุเอง & พบวัตถุดิบ $\geq$ 1, เมนู 1--3, Rule 2 & ระบบเลือกเฉพาะหมูสับ ได้ 2 เมนู ผ่าน & 3.4 s \\ \hline
+\end{longtable}
+\noindent * เวลาที่ JUnit ใช้รันกรณีทดสอบ ซึ่งรวมการเตรียมข้อมูลและการเรียก AI
+
+\begin{longtable}{|p{3.6cm}|p{3.6cm}|p{2.4cm}|p{1.4cm}|}
+\caption{เมนูที่ได้จาก PT-03.1}\\
+\hline
+\textbf{เมนู} & \textbf{วัตถุดิบในสต็อก} & \textbf{ต้องซื้อเพิ่ม} & \textbf{Priority} \\ \hline
+\endfirsthead
+\hline
+\textbf{เมนู} & \textbf{วัตถุดิบในสต็อก} & \textbf{ต้องซื้อเพิ่ม} & \textbf{Priority} \\ \hline
+\endhead
+ต้มจืดผักกาดขาวหมูสับ & หมูสับ, ผักกาดขาว, กระเทียม & น้ำปลา, พริกไทยป่น, น้ำเปล่า & HIGH \\ \hline
+ผักกาดขาวผัดหมูสับกระเทียม & ผักกาดขาว, หมูสับ, กระเทียม & น้ำมันพืช, ซอสหอยนางรม, ซีอิ๊วขาว & HIGH \\ \hline
+ไข่เจียวหมูสับ & ไข่ไก่, หมูสับ & น้ำปลา, น้ำมันพืช & MEDIUM \\ \hline
+\end{longtable}
+
+ใน PT-03.2 ระบบเลือกเฉพาะหมูสับเป็นวัตถุดิบใกล้หมดอายุ เพราะหมูสับเหลือ 2 วัน ($\leq$ notifyDaysBefore = 2)
+ส่วนผักกาดขาวเหลือ 3 วัน จึงไม่ถูกนับ ซึ่งตรงตามกฎของระบบ
+
+\subsubsection{สรุปผลการทดสอบพรอมต์และข้อค้นพบ}
+\begin{longtable}{|p{3.4cm}|p{2.4cm}|p{7.4cm}|}
+\caption{สรุปผลการทดสอบพรอมต์}\\
+\hline
+\textbf{ชุดทดสอบ} & \textbf{ผล} & \textbf{ผลเชิงคุณภาพ} \\ \hline
+\endfirsthead
+\hline
+\textbf{ชุดทดสอบ} & \textbf{ผล} & \textbf{ผลเชิงคุณภาพ} \\ \hline
+\endhead
+PT-01 เปรียบเทียบ 4 พรอมต์ & ใช้ผลจากตารางสรุป (ไม่มี assertion) & JSON ถูกต้อง 11/12 (91.7\%), 21 เมนู, Grounding 100\%, Hallucination 0 \\ \hline
+PT-02 ตัวตรวจกฎ & ผ่าน 5/5 & ตัวตรวจกฎทั้ง 4 ข้อให้ผลถูกต้องกับข้อมูลตัวอย่าง \\ \hline
+PT-03 AI จริงผ่าน Service & ผ่าน 2/2 & 5 เมนู ผ่าน Rule 1, 2, 4 ครบ, Grounding 100\% \\ \hline
+\end{longtable}
+
+\textbf{ข้อค้นพบเพิ่มเติม}
+\begin{enumerate}
+  \item จากเมนูที่ได้จาก AI จริงทั้งหมด 26 เมนู (21 เมนูจาก PT-01 และ 5 เมนูจาก PT-03) ไม่พบ Hallucination ใน \texttt{ingredientsInStock}
+  \item มี 3 เมนูที่ใช้วัตถุดิบ daysLeft = 2 แต่ได้ priority = MEDIUM ได้แก่ ``ไข่เจียวหมูสับสันใน'' (CO-STAR),
+        ``แร็ปหมูสันในซอสเทริยากิหน่อไม้ฝรั่ง'' (CoT) และ ``ไข่เจียวหมูสับ'' (PT-03.1)
+        สาเหตุคือพรอมต์เหล่านี้ไม่ได้กำหนดเกณฑ์ความเร่งด่วนเป็นตัวเลข
+        ต่างจาก User Prompt วัตถุดิบใกล้หมดอายุที่กำหนดว่า daysLeft $\leq$ 1
+        แนวทางแก้ไขคือกำหนดเกณฑ์เดียวกันในทุกพรอมต์ หรือให้ระบบคำนวณ priority จาก daysLeft เองแทนการเชื่อคำตอบของ AI
+  \item ความล้มเหลวของ JSON ในพรอมต์ XML Tag แสดงว่าระบบควรรับมือกับคำตอบผิดโครงสร้าง
+        เช่น ข้ามฟิลด์ที่ไม่รู้จักแล้วตรวจเฉพาะฟิลด์บังคับ หรือส่งคำขอใหม่ 1 ครั้งเมื่อแปลงไม่ได้
+\end{enumerate}
+
+\textbf{ข้อจำกัดของการทดสอบพรอมต์}
+\begin{enumerate}
+  \item แต่ละชุดรันเพียง 1 ครั้ง แต่คำตอบของ AI ไม่คงที่ ผลอาจต่างไปเมื่อรันซ้ำ
+  \item PT-01 ไม่มี assertion จึงผ่านใน JUnit เสมอ ต้องอ่านผลจากตารางที่โปรแกรมพิมพ์ออกมา
+  \item PT-02 ใช้เฉพาะข้อมูลตัวอย่างที่ถูกต้อง ยังไม่มีกรณีข้อมูลที่ผิดกฎเพื่อยืนยันว่าตัวตรวจจับข้อผิดพลาดได้
+  \item พรอมต์ที่ใช้จริงหลังปรับปรุงทดสอบผ่าน PT-03 เพียง 2 กรณี และยังไม่ได้ทดสอบกับประเภทร้านทั้ง 3 แบบ
+  \item การตรวจ Grounding เทียบชื่อแบบ substring ทั้งสองทิศทาง เช่น ``หมู'' ถือว่าตรงกับ ``หมูสันใน''
+        จึงอาจนับผ่านในกรณีที่ควรนับว่าไม่ตรง
+  \item ใช้สต็อกขนาดเล็ก (4 รายการ) และไม่ได้ประเมินความถูกต้องของสูตรอาหาร ปริมาณ หรือรสชาติ
+\end{enumerate}

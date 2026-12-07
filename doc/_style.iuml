@@ -1,0 +1,29 @@
+' ---------- style ที่ใช้ร่วมกันทุกแผนภาพ ----------
+skinparam defaultFontName "Tahoma"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam nodesep 20
+skinparam ranksep 70
+skinparam packageStyle rectangle
+skinparam actor {
+  BackgroundColor #E8EEF7
+  BorderColor #2F5B8C
+  FontColor #12263A
+}
+skinparam usecase {
+  BackgroundColor #FFFFFF
+  BorderColor #6B7B8C
+  FontColor #12263A
+  ArrowColor #5B6B7C
+}
+skinparam rectangle {
+  BackgroundColor #FBFCFD
+  BorderColor #2F5B8C
+  FontColor #12263A
+  FontStyle bold
+}
+skinparam package {
+  BackgroundColor #F4F6F9
+  BorderColor #A9B6C4
+  FontColor #34495E
+}

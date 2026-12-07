@@ -1,0 +1,44 @@
+@startuml usecase-report-1-user
+' Use Case Diagram : การจัดการผู้ใช้และการเข้าถึง
+' อ้างอิง AuthController, UserController, AuthService, UserService
+left to right direction
+skinparam defaultFontName "SansSerif"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam actor {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+}
+skinparam usecase {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+  ArrowColor #000000
+}
+skinparam rectangle {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+}
+
+actor "ผู้ใช้งานระบบ\n(User)" as USER
+actor "ผู้จัดการร้าน\n(Manager)" as MGR
+actor "พนักงานร้าน\n(Employee)" as EMP
+
+USER <|-- MGR
+USER <|-- EMP
+
+rectangle "การจัดการผู้ใช้และการเข้าถึง" {
+  usecase "UC-01 สมัครสมาชิก\n(เลือกบทบาทผู้ใช้)" as UC01
+  usecase "UC-02.1 เข้าสู่ระบบ" as UC021
+  usecase "UC-02.2 ต่ออายุการเข้าสู่ระบบ" as UC022
+  usecase "UC-02.3 ออกจากระบบ" as UC023
+  usecase "UC-03.1 ดูข้อมูลส่วนตัว" as UC031
+  usecase "UC-03.2 แก้ไขข้อมูลส่วนตัว" as UC032
+}
+
+USER -- UC01
+USER -- UC021
+USER -- UC022
+USER -- UC023
+USER -- UC031
+USER -- UC032
+@enduml

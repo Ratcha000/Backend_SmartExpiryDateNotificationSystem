@@ -1,5 +1,6 @@
 package com.app.expiry_system.notification.service;
 
+import com.app.expiry_system.common.exception.ForbiddenException;
 import com.app.expiry_system.auth.entity.AppUser;
 import com.app.expiry_system.notification.dto.NotificationResponse;
 import com.app.expiry_system.notification.entity.AppNotification;
@@ -43,10 +44,19 @@ public class NotificationService {
         AppNotification notification = notificationRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Notification not found"));
         if (!notification.getUserId().equals(currentUser.getId())) {
-            throw new IllegalArgumentException("Unauthorized to access this notification");
+            throw new ForbiddenException("Unauthorized to access this notification");
         }
         notification.setRead(true);
         return toResponse(notificationRepository.save(notification));
+    }
+
+    public long countUnread(AppUser currentUser) {
+        return notificationRepository.countByUserIdAndReadFalse(currentUser.getId());
+    }
+
+    @Transactional
+    public int markAllRead(AppUser currentUser) {
+        return notificationRepository.markAllReadByUserId(currentUser.getId());
     }
 
     private NotificationResponse toResponse(AppNotification notification) {

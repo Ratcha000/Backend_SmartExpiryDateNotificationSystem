@@ -1,0 +1,49 @@
+@startuml architecture-3-layers
+' ============================================================
+'  Smart Expiry Date Notification System
+'  Layered Architecture ของ Backend (Controller → Service → Repository)
+'  ตัวอย่าง request: PATCH /api/ingredients/{id}/consume
+' ============================================================
+!include _style.iuml
+skinparam componentStyle rectangle
+skinparam ranksep 45
+skinparam ArrowColor #2F5B8C
+
+title Backend — สถาปัตยกรรมแบบแบ่งชั้น (Layered Architecture)
+
+rectangle "Mobile Application\n(React Native — Phase 2)" as app #F2F2F2;line.dashed
+
+package "Backend API (Spring Boot 4.1 / Java 21)" {
+    rectangle "**Security Layer**\nJwtAuthenticationFilter → JwtService\nตรวจ Bearer token, Stateless session, CORS" as sec #E7ECF2
+    rectangle "**Controller Layer** (9 @RestController, 49 endpoints)\nรับ HTTP request, validate DTO (@Valid), คืน JSON\nAuth · User · Restaurant · Ingredient · UsageHistory\nOcr · Notification · Suggestion · PurchasePlanning" as ctl #DCE8F5
+    rectangle "**Service Layer** (@Service, @Transactional)\nBusiness logic, ตรวจสิทธิ์ตามร้าน/บทบาท\nRegex สกัดวันหมดอายุ, คำนวณสถานะ, สร้าง prompt ให้ AI" as svc #DFF0E5
+    rectangle "**Repository Layer** (Spring Data JPA, 11 repositories)\nแปลง Entity ↔ ตาราง ด้วย Hibernate" as repo #EEE6F7
+    rectangle "**Scheduler**\n@Scheduled (Asia/Bangkok)\nแผนซื้อ: ทุก 1 นาที\nราคาตลาด: 07:00, 13:00" as job #FBEBDD
+    rectangle "**External Clients**\nKkuAiClient\nMarketPriceClient\n(Spring RestClient)" as cli #EFEFEF
+    rectangle "**Cross-cutting**\nApiExceptionHandler (@RestControllerAdvice)\nOpenApiConfig (Swagger UI)" as cross #F7F7F7
+}
+
+database "PostgreSQL\n(Supabase)" as db
+cloud "KKU Gen AI\n(OpenAI-compatible)" as ai
+cloud "MOC Data API\n(ราคาสินค้า)" as moc
+
+app --> sec : HTTPS / JSON\nBearer JWT
+sec --> ctl : request ที่ผ่านการยืนยันตัวตน
+ctl --> svc : DTO
+svc --> repo : Entity
+repo --> db : JDBC (SQL)
+job --> svc : เรียกตามเวลา
+svc --> cli
+cli --> ai : POST /chat/completions
+cli --> moc : GET /gis-product-prices
+ctl ..> cross : error → JSON response
+
+note right of svc
+  ตัวอย่าง: พนักงานเบิกใช้วัตถุดิบ
+  1. IngredientController รับ consume
+  2. IngredientService ลดจำนวน
+     ถ้าเหลือ 0 → สถานะ USED
+  3. บันทึก UsageHistory (CONSUMED)
+  ทั้งหมดอยู่ใน transaction เดียว
+end note
+@enduml

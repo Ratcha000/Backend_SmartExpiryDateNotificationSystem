@@ -1,5 +1,6 @@
 package com.app.expiry_system.usage.service;
 
+import com.app.expiry_system.common.exception.ForbiddenException;
 import com.app.expiry_system.auth.entity.AppUser;
 import com.app.expiry_system.auth.entity.UserRole;
 import com.app.expiry_system.ingredient.entity.Ingredient;
@@ -79,7 +80,7 @@ public class UsageHistoryService {
     private void validateManagerRestaurantAccess(String restaurantId, AppUser currentUser) {
         validateRestaurantAccess(restaurantId, currentUser);
         if (currentUser.getRole() != UserRole.MANAGER) {
-            throw new IllegalArgumentException("Only Managers can access usage history reports");
+            throw new ForbiddenException("Only Managers can access usage history reports");
         }
     }
 
@@ -91,7 +92,7 @@ public class UsageHistoryService {
             throw new IllegalArgumentException("User is not assigned to any restaurant");
         }
         if (!restaurantId.equals(currentUser.getRestaurantId())) {
-            throw new IllegalArgumentException("Unauthorized to access this restaurant");
+            throw new ForbiddenException("Unauthorized to access this restaurant");
         }
         if (!restaurantRepository.existsById(restaurantId)) {
             throw new IllegalArgumentException("Restaurant not found");
