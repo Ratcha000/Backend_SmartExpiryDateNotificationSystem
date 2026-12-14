@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # รันบน Mac: build backend แล้วส่งขึ้น Azure VM / อัปโหลด APK / ดู log
 #
-#   export AZ_HOST=azureuser@smartexpiry-kku.southeastasia.cloudapp.azure.com
+#   (ค่าเริ่มต้น AZ_HOST=smartexpiry@smartexpiry-kku.japaneast.cloudapp.azure.com)
 #   ./deploy.sh backend           build jar + อัปโหลด + restart
 #   ./deploy.sh apk <ไฟล์.apk>     อัปโหลด APK ไปหน้า /download/
 #   ./deploy.sh logs              ดู log ของ backend
 #   ./deploy.sh status            ดูสถานะ container และหน่วยความจำ
+#   ./deploy.sh pull-backups      ดึงไฟล์ backup จาก VM มาเก็บที่ deploy/backups บน Mac
 set -euo pipefail
 cd "$(dirname "$0")"
 
-: "${AZ_HOST:?ตั้งค่าก่อน: export AZ_HOST=azureuser@<DOMAIN>}"
+AZ_HOST="${AZ_HOST:-smartexpiry@smartexpiry-kku.japaneast.cloudapp.azure.com}"
 REMOTE_DIR="${REMOTE_DIR:-smartexpiry}"
 PROJECT_ROOT="$(cd ../.. && pwd)"
 
@@ -45,8 +46,13 @@ case "${1:-}" in
   status)
     ssh "$AZ_HOST" "cd $REMOTE_DIR && docker compose ps && echo && free -h && echo && docker stats --no-stream"
     ;;
+  pull-backups)
+    mkdir -p ../backups
+    rsync -az "$AZ_HOST:$REMOTE_DIR/backups/" ../backups/
+    echo ">> เก็บไว้ที่ $(cd ../backups && pwd)"
+    ;;
   *)
-    sed -n '2,9p' "$0"
+    sed -n '2,10p' "$0"
     exit 1
     ;;
 esac

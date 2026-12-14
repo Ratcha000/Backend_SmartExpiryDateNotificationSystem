@@ -18,21 +18,22 @@ spring:
     show-sql: ${SPRING_JPA_SHOW_SQL:false}
     properties:
       hibernate:
-        format_sql: false
+        "[format_sql]": false
         dialect: org.hibernate.dialect.PostgreSQLDialect
         jdbc:
-          time_zone: UTC
+          "[time_zone]": UTC
   sql:
     init:
       mode: never
+  web:
+    error:
+      include-stacktrace: never
+      include-message: never
 
 server:
   shutdown: graceful
   # behind Caddy/Nginx: take the client IP and https from X-Forwarded-* (only trusted from private-network proxies)
   forward-headers-strategy: native
-  error:
-    include-stacktrace: never
-    include-message: never
 
 # API docs are for development only; in production they would show every endpoint to anyone
 springdoc:
@@ -43,4 +44,4 @@ springdoc:
 
 logging:
   level:
-    org.hibernate.SQL: ${HIBERNATE_SQL_LOG_LEVEL:warn}
+    "[org.hibernate.SQL]": ${HIBERNATE_SQL_LOG_LEVEL:warn}

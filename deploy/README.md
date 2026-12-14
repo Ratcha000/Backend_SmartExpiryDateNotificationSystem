@@ -5,142 +5,94 @@
 
 > ถ้าจะรันบน VM ของคณะ (ใช้ภายในมหาวิทยาลัย / ผ่าน VPN) ดู [README-faculty-vm.md](README-faculty-vm.md) แทน
 
+**ระบบที่ใช้งานอยู่ตอนนี้:** https://smartexpiry-kku.japaneast.cloudapp.azure.com
+(VM `smartexpiry-vm` ใน resource group `rg-smartexpiry`, region Japan East, ผู้ใช้ SSH `smartexpiry`)
+
 ## ภาพรวม
 
 ```
-มือถือ (APK) ──HTTPS──▶ Azure VM  B2ats v2 (2 vCPU, RAM 1 GB)
-                          ├─ Caddy    HTTPS อัตโนมัติ, /api → backend, /download → APK
-                          └─ Backend  Spring Boot ใน Docker
-                                  │ SSL
-                                  ▼
-                     Azure Database for PostgreSQL  B1ms (32 GB, backup อัตโนมัติ 7 วัน)
+มือถือ (APK) ──HTTPS──▶ Azure VM  B2pts v2 (ARM, 2 vCPU, RAM 1 GB) — ทุกอย่างอยู่ในเครื่องเดียว
+                          ├─ Caddy     HTTPS อัตโนมัติ, /api → backend, /download → APK
+                          ├─ Backend   Spring Boot ใน Docker
+                          └─ Postgres  PostgreSQL 16 ใน Docker (ไม่เปิดพอร์ตออกนอกเครื่อง)
 
-URL: https://<ชื่อ DNS>.southeastasia.cloudapp.azure.com
+URL: https://smartexpiry-kku.japaneast.cloudapp.azure.com
      /api/...     ให้แอปเรียก
      /download/   หน้าดาวน์โหลด APK
 ```
 
 | ไฟล์ใน `deploy/azure/` | หน้าที่ |
 |---|---|
-| `docker-compose.yml` | backend + Caddy (ฐานข้อมูลใช้ของ Azure ไม่ได้รันบน VM) |
+| `vm-template.json` | template สำหรับสร้าง VM ใน Azure Portal (วางครั้งเดียว ได้ทุกอย่างครบ) |
+| `docker-compose.yml` | postgres + backend + Caddy |
 | `Caddyfile` | reverse proxy + ขอใบรับรอง HTTPS จาก Let's Encrypt ให้เอง |
 | `Dockerfile` | image ที่ใช้ไฟล์ jar ที่ build มาจาก Mac แล้ว |
 | `.env.example` | ค่าที่ต้องตั้งบน VM |
-| `deploy.sh` | รันบน Mac: build + อัปโหลด + restart, อัปโหลด APK, ดู log |
-| `backup.sh` | รันบน VM: backup ฐานข้อมูลรายวัน |
+| `deploy.sh` | รันบน Mac: build + อัปโหลด + restart, อัปโหลด APK, ดู log, ดึง backup |
+| `backup.sh` | รันบน VM: backup ฐานข้อมูลรายวัน เก็บ 30 วัน |
 
 ## ค่าใช้จ่าย
 
-ใช้เฉพาะขนาดที่ Azure for Students ให้ฟรีรายเดือน (ตรวจเงื่อนไขล่าสุดที่หน้า Free services ในบัญชีของคุณ):
-
 | ทรัพยากร | ขนาด | ค่าใช้จ่าย |
 |---|---|---|
-| VM | Standard_B2ats_v2 | ฟรี 750 ชม./เดือน (เปิดได้ทั้งเดือน) |
+| VM | Standard_B2pts_v2 (หรือ B2ats_v2 / B1s) | อยู่ในโควตาฟรีของ Azure for Students |
 | ดิสก์ OS | 64 GB Premium SSD (P6) | อยู่ในโควตาฟรี |
-| PostgreSQL Flexible Server | Burstable B1ms, 32 GB | ฟรี 750 ชม./เดือน |
 | Public IP (Standard, static) | – | ~3–4 USD/เดือน หักจากเครดิต |
 
-**สร้างผิดขนาดเพียงตัวเดียวก็เริ่มหักเครดิตทันที** — ตั้ง budget alert ก่อน (ขั้นที่ 1) และอย่าสร้าง Bastion, Load Balancer หรือดิสก์เสริม
+เครดิต 100 USD ใช้ได้ 1 ปี ไม่ได้ผูกบัตร — ถ้าเครดิตหมด เครื่องจะถูกหยุด ไม่มีการตัดเงิน
+ดูเครดิตคงเหลือที่ Portal → ค้นหา **Education** → Overview (ควรดูสัปดาห์ละครั้งในเดือนแรก)
 
 ## สิ่งที่ต้องมีบน Mac
 
-- บัญชี [Azure for Students](https://azure.microsoft.com/free/students/) (สมัครด้วยอีเมลมหาวิทยาลัย ไม่ต้องใช้บัตรเครดิต)
+- บัญชี [Azure for Students](https://azure.microsoft.com/free/students/) (สมัครด้วยอีเมลมหาวิทยาลัย)
 - SSH key: `~/.ssh/id_ed25519.pub` (ถ้าไม่มี สร้างด้วย `ssh-keygen -t ed25519`)
 - Java 21 (ใช้ build backend)
 - Node.js + โปรเจกต์ frontend (ใช้สร้าง APK)
 - บัญชี [Expo](https://expo.dev/signup) (ฟรี, ใช้ build APK บนคลาวด์)
 
+> `az login` และ Cloud Shell ใช้กับบัญชีมหาวิทยาลัยไม่ได้ (ขึ้น *"does not meet the criteria to access this resource"*
+> เพราะนโยบาย Conditional Access ของมหาวิทยาลัย) คู่มือนี้จึงทำผ่าน **Azure Portal ในเบราว์เซอร์** + `ssh` จาก Mac เท่านั้น
+
 ---
 
 ## ส่วนที่ 1: เอา backend ขึ้น Azure
 
-### ขั้นที่ 1: เปิดเทอร์มินัล Azure และตั้ง budget alert
+### ขั้นที่ 1: ดู region ที่บัญชีใช้ได้
 
-**แนะนำ: ใช้ Azure Cloud Shell** (เทอร์มินัลในเบราว์เซอร์ มี `az` ล็อกอินไว้แล้ว)
+Azure for Students จำกัด region ต่อบัญชี (ถ้าเลือกผิดจะขึ้น `RequestDisallowedByAzure`)
 
-1. เข้า [portal.azure.com](https://portal.azure.com) → กดไอคอน `>_` (Cloud Shell) แถบบนขวา
-2. เลือก **Bash** → **No storage account required** (ไม่สร้าง storage ไม่เสียเงิน) → เลือก subscription "Azure for Students" → Apply
+Portal → ค้นหา **Policy** → **Assignments** → **Allowed resource deployment regions** → แท็บ **Parameters**
+จะเห็นรายการ เช่น `["japaneast","koreacentral","indiasouthcentral",...]` — เลือกตัวที่ใกล้ไทย (บัญชีนี้ใช้ `japaneast`)
 
-> `az login` บน Mac ใช้ไม่ได้กับบัญชีมหาวิทยาลัย: ขึ้น *"Your sign-in was successful but does not meet the criteria
-> to access this resource"* เพราะนโยบาย Conditional Access ของมหาวิทยาลัยอนุญาตแค่ Portal ในเบราว์เซอร์
-> Cloud Shell ใช้สิทธิ์เดียวกับ Portal จึงใช้ได้
-> (ถ้าบัญชีของคุณไม่ติดนโยบายนี้ จะใช้ `brew install azure-cli` + `az login` บน Mac ก็ได้ คำสั่งเหมือนกัน)
+### ขั้นที่ 2: สร้าง VM ด้วย template
 
-ตรวจบัญชี:
+1. ถ้า public key ของคุณไม่ใช่ตัวที่อยู่ใน `azure/vm-template.json` (ค่า `sshPublicKey`) ให้แก้เป็นผลของ `cat ~/.ssh/id_ed25519.pub` ก่อน
+2. คัดลอก template: `pbcopy < deploy/azure/vm-template.json`
+3. Portal → ค้นหา **Deploy a custom template** → **Build your own template in the editor**
+4. **Cmd+A** → **Cmd+V** → **Save**
+5. กรอก:
 
-```bash
-az account show -o table     # ต้องเห็น subscription "Azure for Students"
-```
+   | ช่อง | ค่า |
+   |---|---|
+   | Subscription | Azure for Students |
+   | Resource group | Create new → `rg-smartexpiry` |
+   | Location | region จากขั้นที่ 1 เช่น `japaneast` |
+   | Vm Size | `Standard_B2ats_v2` (ถ้าเต็ม ลอง `Standard_B1s` แล้ว `Standard_B2pts_v2`) |
+   | ช่องอื่น | ค่าเริ่มต้น |
 
-ตั้ง budget alert ใน Azure Portal: **Cost Management → Budgets → Add** ตั้งงบ 10 USD/เดือน
-และให้ส่งอีเมลเมื่อใช้ถึง 50% และ 100%
+6. **Review + create** → **Create** (ราว 2–3 นาที) → เมนู **Outputs** จะได้ `publicIp` และ `dnsName`
 
-### ขั้นที่ 2: สร้าง VM
+ถ้าขึ้น `SkuNotAvailable` (ขนาดนั้นเต็ม): หน้า deployment ที่ Failed → **Redeploy** → เปลี่ยน Vm Size → Create
+ถ้าจะเปลี่ยน Location หลังสร้างไม่สำเร็จ ต้องลบ resource group `rg-smartexpiry` ก่อน (ของที่สร้างค้างไว้อยู่คนละ region)
 
-หาค่า 2 อย่างจาก **Mac** ก่อน (Cloud Shell ไม่มีไฟล์ key ของ Mac และ `ifconfig.me` ใน Cloud Shell จะได้ IP ของ Cloud Shell ไม่ใช่ของคุณ):
+template สร้างให้: VM Ubuntu 24.04, ดิสก์ 64 GB Premium SSD, Public IP แบบ static พร้อมชื่อ DNS,
+เปิดพอร์ต 22/80/443, เข้าด้วย SSH key เท่านั้น (ปิดการใช้รหัสผ่าน) และไม่มีการปิดเครื่องอัตโนมัติ
 
-```bash
-# รันบน Mac
-cat ~/.ssh/id_ed25519.pub        # public key (เปิดเผยได้ ไม่ใช่ความลับ)
-curl -s https://ifconfig.me      # IP ปัจจุบันของ Mac
-```
-
-ตั้งตัวแปรใน Cloud Shell ไว้ใช้ทั้งขั้นที่ 2–3 (ใช้หน้าต่างเดิม ถ้า Cloud Shell หลุดต้องตั้งใหม่):
-
-```bash
-SSH_PUBKEY="ssh-ed25519 AAAA...ค่าจาก Mac"
-MY_IP="ค่า IP จาก Mac"
-RG=rg-smartexpiry
-LOC=southeastasia                  # สิงคโปร์ ใกล้ไทยที่สุด
-VM=smartexpiry-vm
-DNS=smartexpiry-kku                # ต้องไม่ซ้ำใครใน region -> URL: $DNS.southeastasia.cloudapp.azure.com
-PG=smartexpiry-db-$RANDOM          # ชื่อเซิร์ฟเวอร์ฐานข้อมูล ต้องไม่ซ้ำทั้ง Azure
-DB_PASSWORD="$(openssl rand -base64 24 | tr -d '/+=')Aa1"
-echo "จดไว้: PG=$PG  DB_PASSWORD=$DB_PASSWORD"
-```
+### ขั้นที่ 3: ตั้งค่า VM (ครั้งแรกครั้งเดียว)
 
 ```bash
-az group create -n $RG -l $LOC
-
-az vm create -g $RG -n $VM -l $LOC \
-  --image Ubuntu2404 \
-  --size Standard_B2ats_v2 \
-  --admin-username azureuser \
-  --ssh-key-values "$SSH_PUBKEY" \
-  --public-ip-sku Standard \
-  --public-ip-address-dns-name $DNS \
-  --os-disk-size-gb 64 --storage-sku Premium_LRS
-
-# เปิด HTTP/HTTPS ให้ทุกคน (Caddy ต้องใช้พอร์ต 80 ตอนขอใบรับรอง)
-az vm open-port -g $RG -n $VM --port 80,443 --priority 1010
-
-# SSH เปิดเฉพาะ IP ของเครื่องคุณ (ย้ายเครือข่าย เช่น จากมหาวิทยาลัยไปบ้าน = IP เปลี่ยน ต้องรันใหม่)
-az network nsg rule update -g $RG --nsg-name ${VM}NSG -n default-allow-ssh \
-  --source-address-prefixes "$MY_IP/32"
-
-VM_IP=$(az vm show -d -g $RG -n $VM --query publicIps -o tsv); echo $VM_IP
-```
-
-### ขั้นที่ 3: สร้างฐานข้อมูล
-
-```bash
-az postgres flexible-server create -g $RG -n $PG -l $LOC \
-  --tier Burstable --sku-name Standard_B1ms \
-  --storage-size 32 --version 16 \
-  --admin-user expiryadmin --admin-password "$DB_PASSWORD" \
-  --public-access $VM_IP \
-  --backup-retention 7 --yes
-
-az postgres flexible-server db create -g $RG -s $PG -d expiry
-```
-
-`--public-access $VM_IP` = ให้เชื่อมต่อฐานข้อมูลได้จาก VM เท่านั้น
-ชื่อ host ของฐานข้อมูลคือ `$PG.postgres.database.azure.com`
-
-### ขั้นที่ 4: ตั้งค่า VM
-
-```bash
-ssh azureuser@$DNS.southeastasia.cloudapp.azure.com
+H=smartexpiry-kku.japaneast.cloudapp.azure.com     # ค่า dnsName จาก Outputs
+ssh smartexpiry@$H
 ```
 
 บน VM:
@@ -150,73 +102,66 @@ ssh azureuser@$DNS.southeastasia.cloudapp.azure.com
 sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile
 sudo mkswap /swapfile && sudo swapon /swapfile
 echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+echo 'vm.swappiness=10' | sudo tee /etc/sysctl.d/99-swap.conf && sudo sysctl -p /etc/sysctl.d/99-swap.conf
 
-# Docker
-curl -fsSL https://get.docker.com | sudo sh
+# Docker + เวลาไทย
+sudo apt-get update && sudo apt-get install -y docker.io docker-compose-v2
 sudo usermod -aG docker $USER
+sudo timedatectl set-timezone Asia/Bangkok
 
-# ตรวจว่าเรียก KKU AI จากนอกมหาวิทยาลัยได้ (ได้ 2xx/401 = เชื่อมต่อได้, timeout = ฟีเจอร์ AI จะใช้ไม่ได้)
-curl -s -o /dev/null -w '%{http_code}\n' --max-time 10 https://gen.ai.kku.ac.th/api/v1/models
-
-exit   # ออกแล้ว ssh เข้าใหม่ เพื่อให้สิทธิ์ docker มีผล
-```
-
-สร้างไฟล์ `.env` บน VM:
-
-```bash
-ssh azureuser@$DNS.southeastasia.cloudapp.azure.com
-mkdir -p ~/smartexpiry && cd ~/smartexpiry
-nano .env
-```
-
-ใส่ค่าตาม [azure/.env.example](azure/.env.example):
-
-```env
-DOMAIN=smartexpiry-kku.southeastasia.cloudapp.azure.com
-DB_HOST=<ค่า $PG>.postgres.database.azure.com
+# สร้าง .env (รหัสฐานข้อมูลและ JWT สุ่มให้ในเครื่อง ไม่ต้องจดออกมา)
+mkdir -p ~/smartexpiry && cd ~/smartexpiry && umask 077
+cat > .env <<EOF
+DOMAIN=smartexpiry-kku.japaneast.cloudapp.azure.com
 DB_NAME=expiry
-DB_USER=expiryadmin
-DB_PASSWORD=<ค่า $DB_PASSWORD>
-JWT_SECRET=<ผลจาก openssl rand -base64 48>
-KKU_AI_API_KEY=<key ของ gen.ai.kku.ac.th>
+DB_USER=expiry
+DB_PASSWORD=$(openssl rand -hex 24)
+JWT_SECRET=$(openssl rand -base64 48 | tr -d '\n')
+KKU_AI_API_KEY=
+KKU_AI_MODEL=gemini-3.5-flash-lite
+EXPO_ACCESS_TOKEN=
+EOF
+nano .env      # ใส่ KKU_AI_API_KEY (key ของ gen.ai.kku.ac.th) ถ้าไม่ใส่ ฟีเจอร์ AI จะใช้ไม่ได้
+
+exit           # ออกแล้วเข้าใหม่ เพื่อให้สิทธิ์ docker มีผล
 ```
 
-```bash
-chmod 600 .env && exit
-```
+**ห้ามเปลี่ยน `DB_PASSWORD` หลังเปิดใช้ครั้งแรก** — PostgreSQL ตั้งรหัสตอนสร้างฐานข้อมูลครั้งแรกเท่านั้น
 
-### ขั้นที่ 5: deploy
+### ขั้นที่ 4: deploy
 
 บน Mac (ในโฟลเดอร์ `expiry-system`):
 
 ```bash
-export AZ_HOST=azureuser@smartexpiry-kku.southeastasia.cloudapp.azure.com
-./deploy/azure/deploy.sh backend
-./deploy/azure/deploy.sh logs     # รอจนเห็น "Started ExpirySystemApplication" แล้วกด Ctrl+C
+./deploy/azure/deploy.sh backend      # build jar → อัปโหลด → restart (ครั้งแรกราว 3–5 นาที)
+./deploy/azure/deploy.sh logs         # รอจนเห็น "Started ExpirySystemApplication" แล้วกด Ctrl+C
 ```
+
+`deploy.sh` ใช้ `smartexpiry@smartexpiry-kku.japaneast.cloudapp.azure.com` เป็นค่าเริ่มต้น
+ถ้าเครื่องเปลี่ยน ให้ `export AZ_HOST=<user>@<dnsName>` ก่อน
 
 ตรวจ:
 
 ```bash
-curl -i https://smartexpiry-kku.southeastasia.cloudapp.azure.com/api/auth/me
+curl -i https://smartexpiry-kku.japaneast.cloudapp.azure.com/api/auth/me
 # ต้องได้ HTTP/2 401 = backend ทำงานและ HTTPS ใช้ได้
 ```
 
-ตารางในฐานข้อมูลถูกสร้างอัตโนมัติตอนเริ่มครั้งแรก
+ตารางในฐานข้อมูลถูกสร้างอัตโนมัติตอนเริ่มครั้งแรก ใบรับรอง HTTPS ต่ออายุเองทุก ~60 วัน
 
-### ขั้นที่ 6: backup รายวัน
+### ขั้นที่ 5: backup รายวัน
 
 ```bash
-ssh $AZ_HOST
+ssh smartexpiry@smartexpiry-kku.japaneast.cloudapp.azure.com
 crontab -e
-# เพิ่มบรรทัด:
+# เพิ่มบรรทัด (03:00 เวลาไทย):
 0 3 * * * $HOME/smartexpiry/backup.sh >> $HOME/smartexpiry/backups/backup.log 2>&1
 ```
 
-ดึง backup กลับมาเก็บที่ Mac เป็นระยะ (เผื่อบัญชีหรือเครดิตมีปัญหา):
+ดึง backup กลับมาเก็บที่ Mac เป็นระยะ (ถ้า VM หรือบัญชีหาย ข้อมูลจะเหลือแค่ที่นี่):
 
 ```bash
-rsync -av "$AZ_HOST:smartexpiry/backups/*.sql.gz" ./backups/
+./deploy/azure/deploy.sh pull-backups     # เก็บไว้ที่ deploy/backups/ (ไม่ถูก commit)
 ```
 
 ---
@@ -234,14 +179,13 @@ npx eas-cli init        # เพิ่ม extra.eas.projectId ลง app.json
 
 ### ขั้นที่ 2: ชี้แอปไปที่ backend บน Azure
 
-แก้ `eas.json` ทั้ง profile `preview` และ `development`:
+ตั้งไว้แล้วใน `eas.json` ทั้ง profile `preview` และ `development`:
 
 ```json
-"EXPO_PUBLIC_API_URL": "https://smartexpiry-kku.southeastasia.cloudapp.azure.com/api"
+"EXPO_PUBLIC_API_URL": "https://smartexpiry-kku.japaneast.cloudapp.azure.com/api"
 ```
 
-แก้ `app.json`: เปลี่ยน `usesCleartextTraffic` เป็น `false`
-(ตั้งเป็น `true` ไว้สำหรับ VM คณะที่ใช้ HTTP เท่านั้น บน Azure ใช้ HTTPS แล้วไม่ต้องอนุญาต HTTP)
+และ `app.json` ตั้ง `usesCleartextTraffic` เป็น `false` แล้ว (บน Azure ใช้ HTTPS ไม่ต้องอนุญาต HTTP)
 
 ค่าเหล่านี้ถูกฝังตอน build — เปลี่ยน URL ทีหลังต้อง build ใหม่
 
@@ -261,7 +205,7 @@ build บนคลาวด์ของ Expo ใช้เวลาราว 10�
 ./deploy/azure/deploy.sh apk ~/Downloads/<ไฟล์ที่ได้>.apk
 ```
 
-ส่งลิงก์ `https://smartexpiry-kku.southeastasia.cloudapp.azure.com/download/` ให้ผู้ใช้
+ส่งลิงก์ `https://smartexpiry-kku.japaneast.cloudapp.azure.com/download/` ให้ผู้ใช้
 หน้านั้นมีปุ่มดาวน์โหลดและวิธีติดตั้ง (ต้องอนุญาต "ติดตั้งแอปที่ไม่รู้จัก")
 
 ### ออกเวอร์ชันใหม่
@@ -285,31 +229,33 @@ APK รับแจ้งเตือนวัตถุดิบใกล้ห�
 
 ## งานประจำ
 
-| ต้องการ | คำสั่ง (บน Mac, ตั้ง `AZ_HOST` แล้ว) |
+| ต้องการ | คำสั่ง (บน Mac ในโฟลเดอร์ `expiry-system`) |
 |---|---|
 | อัปเดต backend | `./deploy/azure/deploy.sh backend` |
 | ดู log | `./deploy/azure/deploy.sh logs` |
 | ดูสถานะ/หน่วยความจำ | `./deploy/azure/deploy.sh status` |
 | อัปโหลด APK ใหม่ | `./deploy/azure/deploy.sh apk <ไฟล์>` |
-| ดูเครดิตคงเหลือ | Azure Portal → Subscriptions → Azure for Students → Overview |
-| เลิกใช้ทั้งหมด (ลบทุกอย่าง) | `az group delete -n rg-smartexpiry` |
+| ดึง backup มาเก็บที่ Mac | `./deploy/azure/deploy.sh pull-backups` |
+| ดูเครดิตคงเหลือ | Portal → ค้นหา **Education** → Overview |
+| เลิกใช้ทั้งหมด (ลบทุกอย่าง) | Portal → Resource groups → `rg-smartexpiry` → **Delete resource group** |
 
-กู้คืนฐานข้อมูลจาก backup (บน VM):
+กู้คืนฐานข้อมูลจาก backup (บน VM, ข้อมูลเดิมในตารางจะถูกเขียนทับ — backup ก่อนเสมอ):
 
 ```bash
-cd ~/smartexpiry && set -a && source .env && set +a
-gunzip -c backups/expiry-XXXX.sql.gz | docker run --rm -i -e PGPASSWORD="$DB_PASSWORD" postgres:16-alpine \
-  psql "host=$DB_HOST dbname=$DB_NAME user=$DB_USER sslmode=require"
+cd ~/smartexpiry
+docker compose stop backend
+gunzip -c backups/expiry-XXXX.sql.gz | docker compose exec -T postgres psql -U expiry expiry
+docker compose start backend
 ```
 
 ## แก้ปัญหา
 
 | อาการ | สาเหตุ / วิธีแก้ |
 |---|---|
-| `curl` ได้ error เรื่องใบรับรอง | Caddy ยังขอใบรับรองไม่สำเร็จ: ตรวจว่าเปิดพอร์ต 80/443 แล้ว และ `DOMAIN` ใน `.env` ตรงกับชื่อ DNS ของ VM — ดู `docker compose logs caddy` |
-| backend ต่อฐานข้อมูลไม่ได้ | firewall ของ PostgreSQL ไม่มี IP ของ VM: `az postgres flexible-server firewall-rule create -g rg-smartexpiry -n <PG> -r allow-vm --start-ip-address <VM_IP> --end-ip-address <VM_IP>` |
-| backend หยุดเอง / หน่วยความจำไม่พอ | ดู `./deploy/azure/deploy.sh status` ตรวจว่ามี swap (`free -h`) |
-| ฟีเจอร์ AI ใช้ไม่ได้ | KKU AI อาจไม่เปิดให้เรียกจากนอกมหาวิทยาลัย (ตรวจในขั้นที่ 4) หรือไม่ได้ใส่ `KKU_AI_API_KEY` |
-| SSH เข้าไม่ได้ | IP ของคุณเปลี่ยน (เช่น ย้ายจากเน็ตมหาวิทยาลัยไปเน็ตบ้าน): ใน Cloud Shell รัน `az network nsg rule update -g rg-smartexpiry --nsg-name smartexpiry-vmNSG -n default-allow-ssh --source-address-prefixes <IP ใหม่>/32` |
-| `az login` บน Mac ขึ้น "does not meet the criteria to access this resource" | นโยบายของมหาวิทยาลัยบล็อก CLI: ใช้ Cloud Shell ใน Portal แทน (ขั้นที่ 1) |
-| แอปขึ้น "เชื่อมต่อเซิร์ฟเวอร์ไม่ได้" | URL ใน `eas.json` ผิด หรือยังเป็นค่า `CHANGE_ME_VM_IP` — แก้แล้ว build ใหม่ |
+| สร้าง VM ขึ้น `RequestDisallowedByAzure` | region ไม่อยู่ในรายการที่บัญชีอนุญาต — ดูขั้นที่ 1 |
+| สร้าง VM ขึ้น `SkuNotAvailable` | ขนาดนั้นเต็มใน region นั้น — Redeploy แล้วเปลี่ยน Vm Size |
+| `curl` ได้ error เรื่องใบรับรอง | Caddy ยังขอใบรับรองไม่สำเร็จ: ตรวจว่าเปิดพอร์ต 80/443 และ `DOMAIN` ใน `.env` ตรงกับ dnsName — ดู `docker compose logs caddy` |
+| backend หยุดเอง / หน่วยความจำไม่พอ | `./deploy/azure/deploy.sh status` ตรวจว่ามี swap (`free -h`) |
+| ฟีเจอร์ AI ใช้ไม่ได้ | ไม่ได้ใส่ `KKU_AI_API_KEY` ใน `.env` บน VM (แก้แล้วรัน `docker compose up -d` ใน `~/smartexpiry`) |
+| SSH เข้าไม่ได้ | ตรวจว่า VM เปิดอยู่ (Portal → Virtual machines) และใช้ key ที่ตรงกับ `sshPublicKey` ใน template |
+| แอปขึ้น "เชื่อมต่อเซิร์ฟเวอร์ไม่ได้" | URL ใน `eas.json` ผิด — แก้แล้ว build ใหม่ |

@@ -1,7 +1,7 @@
-# Smart Expiry บน Azure VM (B2ats v2, RAM 1 GB)
+# Smart Expiry บน Azure VM (B2pts v2 / B1s, RAM 1 GB) — ทุกอย่างอยู่ในเครื่องเดียว
 #   caddy :80/:443 ─┬─ /api/*      -> backend:8080   (HTTPS อัตโนมัติจาก Let's Encrypt)
 #                   └─ /download/* -> ไฟล์ APK ใน ./download
-#   backend -> Azure Database for PostgreSQL (อยู่นอก VM)
+#   backend -> postgres (container ในเครื่องเดียวกัน, ไม่เปิดพอร์ตออกนอกเครื่อง)
 #
 # ไฟล์นี้ถูกส่งขึ้น VM โดย deploy.sh — ดูขั้นตอนใน deploy/README.md
 
@@ -12,10 +12,34 @@ x-logging: &default-logging
     max-file: "3"
 
 services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-expiry}
+      POSTGRES_USER: ${DB_USER:-expiry}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?ต้องตั้ง DB_PASSWORD}
+    # ปรับให้กินหน่วยความจำน้อยสำหรับเครื่อง 1 GB
+    command: >-
+      postgres -c shared_buffers=64MB -c work_mem=2MB -c maintenance_work_mem=32MB
+      -c effective_cache_size=192MB -c max_connections=20
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 200m
+    logging: *default-logging
+
   backend:
     build: .
     image: smartexpiry-backend
     restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: prod
       PORT: 8080
@@ -24,9 +48,9 @@ services:
       JAVA_TOOL_OPTIONS: >-
         -Xms128m -Xmx384m -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m
         -XX:+UseSerialGC -Xss512k -Duser.timezone=Asia/Bangkok
-      # prod profile อ่านตัวแปรชื่อ SUPABASE_* — ที่นี่ชี้ไป Azure PostgreSQL
-      SUPABASE_DB_URL: jdbc:postgresql://${DB_HOST:?ต้องตั้ง DB_HOST}:5432/${DB_NAME:-expiry}?sslmode=${DB_SSLMODE:-require}
-      SUPABASE_DB_USER: ${DB_USER:?ต้องตั้ง DB_USER}
+      # prod profile อ่านตัวแปรชื่อ SUPABASE_* — ที่นี่ชี้ไป postgres ในเครื่อง
+      SUPABASE_DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-expiry}
+      SUPABASE_DB_USER: ${DB_USER:-expiry}
       SUPABASE_DB_PASSWORD: ${DB_PASSWORD:?ต้องตั้ง DB_PASSWORD}
       DB_POOL_MAX_SIZE: 5
       DB_POOL_MIN_IDLE: 1
@@ -60,5 +84,6 @@ services:
     logging: *default-logging
 
 volumes:
+  pgdata:
   caddy-data:
   caddy-config:
