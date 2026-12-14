@@ -40,8 +40,9 @@ public class UserController {
 
     @GetMapping("/{id}")
     @Operation(summary = "Get user details by ID")
-    public ResponseEntity<UserResponse> getUserById(@PathVariable String id) {
-        return ResponseEntity.ok(userService.getUserById(id));
+    public ResponseEntity<UserResponse> getUserById(@PathVariable String id,
+                                                    @AuthenticationPrincipal AppUserPrincipal principal) {
+        return ResponseEntity.ok(userService.getUserById(id, principal.getUser()));
     }
 
     @PutMapping("/{id}")
@@ -54,8 +55,10 @@ public class UserController {
     }
 
     @GetMapping
-    @Operation(summary = "Get users (optionally filter by restaurantId)")
-    public ResponseEntity<List<UserResponse>> getUsers(@RequestParam(required = false) String restaurantId) {
-        return ResponseEntity.ok(userService.getUsers(restaurantId));
+    @Operation(summary = "Get members of the current user's restaurant",
+            description = "restaurantId is optional and must be the caller's own restaurant")
+    public ResponseEntity<List<UserResponse>> getUsers(@RequestParam(required = false) String restaurantId,
+                                                       @AuthenticationPrincipal AppUserPrincipal principal) {
+        return ResponseEntity.ok(userService.getUsers(restaurantId, principal.getUser()));
     }
 }

@@ -1,0 +1,74 @@
+# Smart Expiry — ระบบทั้งหมดบน VM เครื่องเดียว (ใช้ภายในมหาวิทยาลัย / ผ่าน VPN)
+#   nginx :80  ─┬─ /api/*      -> backend:8080
+#               └─ /download/* -> ไฟล์ APK ใน ./download
+#   backend    -> db (PostgreSQL) ไม่เปิดพอร์ตออกนอกเครื่อง
+#
+# ใช้งาน: cp .env.example .env  (แก้ค่าให้ครบ)  แล้ว  docker compose up -d --build
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-expiry}
+      POSTGRES_USER: ${DB_USER:-expiry}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?ต้องตั้ง DB_PASSWORD ใน .env}
+      TZ: Asia/Bangkok
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging: *default-logging
+
+  backend:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      PORT: 8080
+      TZ: Asia/Bangkok
+      JAVA_TOOL_OPTIONS: -Xms256m -Xmx1g -Duser.timezone=Asia/Bangkok
+      # prod profile อ่านตัวแปรชื่อ SUPABASE_* — ที่นี่ชี้ไปที่ PostgreSQL บน VM แทน
+      SUPABASE_DB_URL: jdbc:postgresql://db:5432/${DB_NAME:-expiry}
+      SUPABASE_DB_USER: ${DB_USER:-expiry}
+      SUPABASE_DB_PASSWORD: ${DB_PASSWORD}
+      DB_POOL_MAX_SIZE: 10
+      DB_POOL_MIN_IDLE: 2
+      # ฐานข้อมูลเป็นของเราเอง ให้ Hibernate สร้าง/เพิ่มตารางให้อัตโนมัติ (ไม่ลบข้อมูล)
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      JWT_SECRET: ${JWT_SECRET:?ต้องตั้ง JWT_SECRET ใน .env}
+      KKU_AI_API_KEY: ${KKU_AI_API_KEY:-}
+      KKU_AI_MODEL: ${KKU_AI_MODEL:-gemini-3.5-flash-lite}
+      EXPO_ACCESS_TOKEN: ${EXPO_ACCESS_TOKEN:-}
+    expose:
+      - "8080"
+    logging: *default-logging
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${HTTP_PORT:-80}:80"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./download:/usr/share/nginx/download:ro
+    logging: *default-logging
+
+volumes:
+  db-data:

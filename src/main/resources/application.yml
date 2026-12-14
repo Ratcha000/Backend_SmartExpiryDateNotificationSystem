@@ -55,6 +55,16 @@ app:
       base-url: ${KKU_AI_BASE_URL:https://gen.ai.kku.ac.th/api/v1}
       api-key: ${KKU_AI_API_KEY:}
       model: ${KKU_AI_MODEL:gemini-3.5-flash-lite}
+  expiry-alert:
+    enabled: ${EXPIRY_ALERT_ENABLED:true}
+    # hourly inside the alert window; each member still gets at most one digest per type per day
+    cron: ${EXPIRY_ALERT_CRON:0 0 8-20 * * *}
+  push:
+    enabled: ${PUSH_ENABLED:true}
+    expo:
+      base-url: ${EXPO_PUSH_BASE_URL:https://exp.host}
+      # optional: only needed when "Enhanced push security" is turned on for the Expo project
+      access-token: ${EXPO_ACCESS_TOKEN:}
   market-price:
     base-url: ${MARKET_PRICE_BASE_URL:https://dataapi.moc.go.th}
     timeout: ${MARKET_PRICE_TIMEOUT:60s}

@@ -1,0 +1,64 @@
+# Smart Expiry บน Azure VM (B2ats v2, RAM 1 GB)
+#   caddy :80/:443 ─┬─ /api/*      -> backend:8080   (HTTPS อัตโนมัติจาก Let's Encrypt)
+#                   └─ /download/* -> ไฟล์ APK ใน ./download
+#   backend -> Azure Database for PostgreSQL (อยู่นอก VM)
+#
+# ไฟล์นี้ถูกส่งขึ้น VM โดย deploy.sh — ดูขั้นตอนใน deploy/README.md
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  backend:
+    build: .
+    image: smartexpiry-backend
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      PORT: 8080
+      TZ: Asia/Bangkok
+      # RAM ทั้งเครื่อง 1 GB: จำกัด heap และใช้ GC ที่กินหน่วยความจำน้อย
+      JAVA_TOOL_OPTIONS: >-
+        -Xms128m -Xmx384m -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m
+        -XX:+UseSerialGC -Xss512k -Duser.timezone=Asia/Bangkok
+      # prod profile อ่านตัวแปรชื่อ SUPABASE_* — ที่นี่ชี้ไป Azure PostgreSQL
+      SUPABASE_DB_URL: jdbc:postgresql://${DB_HOST:?ต้องตั้ง DB_HOST}:5432/${DB_NAME:-expiry}?sslmode=${DB_SSLMODE:-require}
+      SUPABASE_DB_USER: ${DB_USER:?ต้องตั้ง DB_USER}
+      SUPABASE_DB_PASSWORD: ${DB_PASSWORD:?ต้องตั้ง DB_PASSWORD}
+      DB_POOL_MAX_SIZE: 5
+      DB_POOL_MIN_IDLE: 1
+      # สร้าง/เพิ่มตารางให้อัตโนมัติ (ไม่ลบข้อมูล)
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      JWT_SECRET: ${JWT_SECRET:?ต้องตั้ง JWT_SECRET}
+      KKU_AI_API_KEY: ${KKU_AI_API_KEY:-}
+      KKU_AI_MODEL: ${KKU_AI_MODEL:-gemini-3.5-flash-lite}
+      EXPO_ACCESS_TOKEN: ${EXPO_ACCESS_TOKEN:-}
+    expose:
+      - "8080"
+    mem_limit: 700m
+    logging: *default-logging
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      DOMAIN: ${DOMAIN:?ต้องตั้ง DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./download:/srv/download:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    mem_limit: 100m
+    logging: *default-logging
+
+volumes:
+  caddy-data:
+  caddy-config:

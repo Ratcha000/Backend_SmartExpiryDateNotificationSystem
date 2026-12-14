@@ -28,6 +28,18 @@ spring:
 
 server:
   shutdown: graceful
+  # behind Caddy/Nginx: take the client IP and https from X-Forwarded-* (only trusted from private-network proxies)
+  forward-headers-strategy: native
+  error:
+    include-stacktrace: never
+    include-message: never
+
+# API docs are for development only; in production they would show every endpoint to anyone
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
 
 logging:
   level:

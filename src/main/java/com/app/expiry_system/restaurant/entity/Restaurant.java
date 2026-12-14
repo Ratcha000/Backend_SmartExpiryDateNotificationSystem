@@ -55,11 +55,14 @@ public class Restaurant {
         updatedAt = Instant.now();
     }
 
+    private static final java.security.SecureRandom INVITE_RANDOM = new java.security.SecureRandom();
+
+    /** Invite codes grant access to a restaurant, so they must not be predictable (no Math.random). */
     public static String generateInviteCode() {
         String chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < 8; i++) {
-            int index = (int) (Math.random() * chars.length());
+            int index = INVITE_RANDOM.nextInt(chars.length());
             sb.append(chars.charAt(index));
         }
         return sb.toString();

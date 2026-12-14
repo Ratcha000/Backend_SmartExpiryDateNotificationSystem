@@ -13,6 +13,8 @@ public interface AppNotificationRepository extends JpaRepository<AppNotification
 
     long countByUserIdAndReadFalse(String userId);
 
+    boolean existsByUserIdAndDedupKey(String userId, String dedupKey);
+
     @Modifying
     @Query("update AppNotification n set n.read = true where n.userId = :userId and n.read = false")
     int markAllReadByUserId(@Param("userId") String userId);

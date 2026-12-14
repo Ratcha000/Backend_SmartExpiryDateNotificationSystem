@@ -12,6 +12,7 @@ import com.app.expiry_system.auth.repository.RefreshTokenRepository;
 import com.app.expiry_system.auth.security.AppUserPrincipal;
 import com.app.expiry_system.auth.security.JwtService;
 import com.app.expiry_system.common.exception.InvalidTokenException;
+import com.app.expiry_system.common.exception.TooManyRequestsException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -28,15 +29,21 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final RefreshTokenRepository refreshTokenRepository;
+    private final LoginAttemptService loginAttemptService;
+    /** Checked against when the email does not exist, so both cases take the same (bcrypt) time. */
+    private final String dummyPasswordHash;
 
     public AuthService(AppUserRepository appUserRepository,
                        PasswordEncoder passwordEncoder,
                        JwtService jwtService,
-                       RefreshTokenRepository refreshTokenRepository) {
+                       RefreshTokenRepository refreshTokenRepository,
+                       LoginAttemptService loginAttemptService) {
         this.refreshTokenRepository = refreshTokenRepository;
         this.appUserRepository = appUserRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.loginAttemptService = loginAttemptService;
+        this.dummyPasswordHash = passwordEncoder.encode("timing-equalizer-not-a-real-password");
     }
 
     @Transactional
@@ -61,16 +68,27 @@ public class AuthService {
         return buildAuthResponse(savedUser);
     }
 
+    /**
+     * Unknown email and wrong password give the same answer in the same time, so the endpoint
+     * cannot be used to find out which emails have an account.
+     */
     @Transactional
     public AuthResponse login(LoginRequest request) {
         String normalizedEmail = request.getEmail().trim().toLowerCase();
-        AppUser user = appUserRepository.findByEmailIgnoreCase(normalizedEmail)
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+        if (loginAttemptService.isLocked(normalizedEmail)) {
+            throw new TooManyRequestsException("Too many failed login attempts, please try again later");
+        }
 
-        if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
+        AppUser user = appUserRepository.findByEmailIgnoreCase(normalizedEmail).orElse(null);
+        String hash = user != null ? user.getPasswordHash() : dummyPasswordHash;
+        boolean passwordMatches = passwordEncoder.matches(request.getPassword(), hash);
+
+        if (user == null || !passwordMatches) {
+            loginAttemptService.recordFailure(normalizedEmail);
             throw new IllegalArgumentException("Invalid credentials");
         }
 
+        loginAttemptService.recordSuccess(normalizedEmail);
         return buildAuthResponse(user);
     }
 

@@ -42,3 +42,8 @@ build/
 
 ### OS files ###
 .DS_Store
+
+# deploy
+deploy/backups/
+deploy/download/*.apk
+deploy/azure/app.jar

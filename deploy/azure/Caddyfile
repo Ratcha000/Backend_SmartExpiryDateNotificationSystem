@@ -1,0 +1,24 @@
+# DOMAIN มาจาก .env เช่น smartexpiry-kku.southeastasia.cloudapp.azure.com
+# Caddy ขอ/ต่ออายุใบรับรอง HTTPS จาก Let's Encrypt ให้เอง (ต้องเปิดพอร์ต 80 และ 443)
+{$DOMAIN} {
+	encode gzip
+
+	handle /api/* {
+		reverse_proxy backend:8080 {
+			# AI แนะนำเมนู/แผนซื้อของใช้เวลานาน (แอปรอได้ถึง 120 วินาที)
+			transport http {
+				read_timeout 150s
+			}
+		}
+	}
+
+	# หน้าดาวน์โหลดแอป: https://<DOMAIN>/download/
+	handle_path /download/* {
+		root * /srv/download
+		file_server
+	}
+
+	handle {
+		redir * /download/ 302
+	}
+}

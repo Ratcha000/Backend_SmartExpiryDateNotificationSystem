@@ -5,13 +5,14 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(name = "notifications")
+@Table(name = "notifications", indexes = @Index(name = "idx_notifications_user_dedup", columnList = "userId, dedupKey"))
 public class AppNotification {
 
     @Id
@@ -36,6 +37,10 @@ public class AppNotification {
 
     @Column(nullable = false)
     private boolean read;
+
+    /** Set on alerts that must be sent at most once (e.g. the daily expiry digest); null for ordinary notifications. */
+    @Column(length = 120)
+    private String dedupKey;
 
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
@@ -64,6 +69,8 @@ public class AppNotification {
     public void setMessage(String message) { this.message = message; }
     public boolean isRead() { return read; }
     public void setRead(boolean read) { this.read = read; }
+    public String getDedupKey() { return dedupKey; }
+    public void setDedupKey(String dedupKey) { this.dedupKey = dedupKey; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
 }
